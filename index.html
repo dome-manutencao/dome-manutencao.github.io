@@ -2892,24 +2892,23 @@ async function baixarEtiquetas(lista, el) {
   await comBotao(el, 'Gerando etiquetas…', async () => {
     const { PDFDocument, StandardFonts, rgb } = PDFLib, pdf = await PDFDocument.create();
     const F = { reg: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) };
-    const logo = await pdf.embedPng(dataUrlToBytes(LOGO)), INK = rgb(0, 30 / 255, 98 / 255), MUT = rgb(0.3, 0.35, 0.45);
+    const logo = await pdf.embedPng(dataUrlToBytes(LOGO_NEG)), INK = rgb(0, 30 / 255, 98 / 255), CY = rgb(0, 187 / 255, 220 / 255), MUT = rgb(0.3, 0.35, 0.45);
     const W = 595.28, H = 841.89, mg = 10 * MM, gx = 6 * MM, gy = 4 * MM, lw = (W - 2 * mg - gx) / 2, lh = (H - 2 * mg - 3 * gy) / 4;
     let page;
     lista.forEach((e, i) => {
       if (i % 8 === 0) page = pdf.addPage([W, H]);
-      const col = i % 2, row = Math.floor(i % 8 / 2), x = mg + col * (lw + gx), yT = H - mg - row * (lh + gy);
+      const col = i % 2, row = Math.floor(i % 8 / 2), x = mg + col * (lw + gx), yT = H - mg - row * (lh + gy), hh = 11 * MM;
       page.drawRectangle({ x, y: yT - lh, width: lw, height: lh, borderColor: INK, borderWidth: 1.2 });
-      page.drawRectangle({ x, y: yT - 7 * MM, width: lw, height: 7 * MM, color: INK });
-      const t1 = sane('PMOC · AR-CONDICIONADO'); page.drawText(t1, { x: x + 3 * MM, y: yT - 4.8 * MM, size: 8.5, font: F.bold, color: rgb(1, 1, 1) });
-      const side = lh - 11 * MM; qrRuns(page, linkEquip(e.id), x + 2 * MM, yT - 9 * MM, side, rgb(0, 0, 0));
-      const tx = x + side + 5 * MM, tw = lw - side - 7 * MM; let y = yT - 9 * MM;
-      const lgW = Math.min(tw, 28 * MM), lgH = lgW * logo.height / logo.width; page.drawImage(logo, { x: tx, y: y - lgH, width: lgW, height: lgH }); y -= lgH + 5 * MM;
-      const linha = (t, size, font, color = INK, max = 3) => { wrapPdf(font, sane(t), size, tw).slice(0, max).forEach(l => { y -= size * 1.05; page.drawText(l, { x: tx, y, size, font, color }); }); y -= size * 0.35; };
-      linha(e.id, 17, F.bold, INK, 1);
-      linha(e.tag && !/sem tag/i.test(e.tag) ? 'TAG ' + e.tag : 'Sem TAG', 10.5, F.bold, INK, 1);
-      linha(e.area || '', 7.5, F.bold, MUT, 2); linha(e.setor || '', 7.5, F.reg, MUT, 3);
-      page.drawText(sane('Escaneie para ver o histórico'), { x: tx, y: yT - lh + 6.5 * MM, size: 6.6, font: F.reg, color: MUT });
-      page.drawText(sane('de manutenção e o checklist.'), { x: tx, y: yT - lh + 3.6 * MM, size: 6.6, font: F.reg, color: MUT });
+      page.drawRectangle({ x, y: yT - hh, width: lw, height: hh, color: INK });
+      const lgH = hh - 3 * MM, lgW = lgH * logo.width / logo.height; page.drawImage(logo, { x: x + 2 * MM, y: yT - hh + 1.5 * MM, width: lgW, height: lgH });
+      const t1 = sane('PMOC · AR-CONDICIONADO'); page.drawText(t1, { x: x + lw - 3 * MM - F.bold.widthOfTextAtSize(t1, 8.5), y: yT - hh / 2 - 3, size: 8.5, font: F.bold, color: rgb(1, 1, 1) });
+      page.drawRectangle({ x, y: yT - hh - 1.2 * MM, width: lw, height: 1.2 * MM, color: CY });
+      const side = lh - hh - 6 * MM; qrRuns(page, linkEquip(e.id), x + 2 * MM, yT - hh - 3.5 * MM, side, rgb(0, 0, 0));
+      const tx = x + side + 5 * MM, tw = lw - side - 7 * MM; let y = yT - hh - 5 * MM;
+      const linha = (t, size, font, color = INK, max = 3) => { wrapPdf(font, sane(t), size, tw).slice(0, max).forEach(l => { y -= size * 1.05; page.drawText(l, { x: tx, y, size, font, color }); }); y -= size * 0.4; };
+      linha(e.id, 18, F.bold, INK, 1);
+      linha(e.tag && !/sem tag/i.test(e.tag) ? 'TAG ' + e.tag : 'Sem TAG', 11, F.bold, INK, 1);
+      linha(e.area || '', 8, F.bold, MUT, 2); linha(e.setor || '', 8, F.reg, MUT, 3);
     });
     pdf.setTitle('Etiquetas QR – PMOC');
     await baixar(lista.length === 1 ? `Etiqueta-QR-${lista[0].id}.pdf` : `Etiquetas-QR-PMOC-${lista.length}.pdf`, new Blob([await pdf.save()], { type: 'application/pdf' }));
