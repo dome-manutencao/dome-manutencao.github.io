@@ -3017,12 +3017,10 @@ const BEB_CHECK = [
   'Desligou da tomada e fechou a entrada de água',
   'Esvaziou o reservatório e a pingadeira',
   'Lavou reservatório, tampa e serpentina com escova e detergente neutro',
-  'Higienizou com solução sanitizante e enxaguou bem',
+  'Realizada a higienização',
   'Limpou torneiras, bicas, pingadeira e gabinete',
-  'Conferiu o filtro (limpou ou trocou)',
   'Religou, descartou a primeira água e conferiu se está gelando',
 ];
-const BEB_FILTRO = ['Trocado', 'Limpo', 'Sem filtro'];
 Object.assign(S, { bebedouros: [], bebLimp: [] });
 Object.assign(S.f, { bebBusca: '', bebSit: '', bebMes: monthKey(new Date()) });
 
@@ -3095,7 +3093,7 @@ function viewBebedouros() {
         ${eq && bebAtivo(b) ? `<button class="btn primary sm" data-act="beb-registrar" data-id="${esc(b.id)}">Registrar limpeza</button>` : ''}</article>`; }).join('')}</div>`}
     ${g || S.modo === 'acompanhar' ? `<div class="head" style="margin-top:22px"><div><h2 style="margin:0">Limpezas do mês</h2></div>
         <div class="acts"><input type="month" value="${esc(mes)}" data-f="bebMes" aria-label="Mês"><button class="btn" data-act="beb-csv" ${doMes.length ? '' : 'disabled'}>Planilha</button><button class="btn primary" data-act="beb-pdf" ${S.bebedouros.length ? '' : 'disabled'}>Relatório em PDF</button></div></div>
-      <div class="card"><div class="tw">${doMes.length ? `<table><thead><tr><th>Data</th><th>Bebedouro</th><th>Local</th><th>Quem fez</th><th>Filtro</th><th>Ficou ok?</th></tr></thead><tbody>${doMes.map(r => `<tr class="click" data-act="beb-ficha" data-id="${esc(r.beb)}"><td>${fmtDH(r.data)}</td><td><b>${esc(r.beb)}</b>${r.exemplo ? ' <span class="tag">Exemplo</span>' : ''}</td><td>${esc(r.local || '')}</td><td>${esc((r.tecNomes || []).join(', '))}</td><td>${esc(r.filtro || '—')}</td><td>${r.funcionando === 'Não' ? '<span class="pill atrasada">Com problema</span>' : '<span class="pill realizado">Sim</span>'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted pad">Nenhuma limpeza em ${esc(monthLabel(mes))}.</p>`}</div></div>` : ''}`;
+      <div class="card"><div class="tw">${doMes.length ? `<table><thead><tr><th>Data</th><th>Bebedouro</th><th>Local</th><th>Quem fez</th><th>Ficou ok?</th></tr></thead><tbody>${doMes.map(r => `<tr class="click" data-act="beb-ficha" data-id="${esc(r.beb)}"><td>${fmtDH(r.data)}</td><td><b>${esc(r.beb)}</b>${r.exemplo ? ' <span class="tag">Exemplo</span>' : ''}</td><td>${esc(r.local || '')}</td><td>${esc((r.tecNomes || []).join(', '))}</td><td>${r.funcionando === 'Não' ? '<span class="pill atrasada">Com problema</span>' : '<span class="pill realizado">Sim</span>'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted pad">Nenhuma limpeza em ${esc(monthLabel(mes))}.</p>`}</div></div>` : ''}`;
 }
 VIEWS.bebedouros = viewBebedouros;
 
@@ -3119,7 +3117,7 @@ function blocoBebHist(regs, interno) {
   return `<div class="stack">${l.map(r => { const falt = (r.checklist || []).filter(c => !c.ok);
     return `<details class="card pad"><summary><b>${fmtD(r.data)}</b> · ${esc((r.tecNomes || []).join(', ') || '—')} ${r.funcionando === 'Não' ? '<span class="pill atrasada">Com problema</span>' : '<span class="pill realizado">Limpo</span>'}${r.exemplo ? ' <span class="tag">Exemplo</span>' : ''}</summary>
       <div class="stack" style="margin-top:8px">
-        <p class="small">Horário: ${fmtDH(r.data)} · Filtro: <b>${esc(r.filtro || '—')}</b>${falt.length ? `<br>Etapas não feitas: ${esc(falt.map(c => c.d).join('; '))}` : '<br>Todas as etapas da limpeza feitas.'}</p>
+        <p class="small">Horário: ${fmtDH(r.data)}${falt.length ? `<br>Etapas não feitas: ${esc(falt.map(c => c.d).join('; '))}` : '<br>Todas as etapas da limpeza feitas.'}</p>
         ${r.problema ? `<p class="small"><b>Problema:</b> ${esc(r.problema)}</p>` : ''}${r.obs ? `<p class="small"><b>Observações:</b> ${esc(r.obs)}</p>` : ''}
         ${r.fotoAntes || r.fotoDepois ? `<div class="fotos">${r.fotoAntes ? `<div class="foto"><div class="cap">Antes</div>${fotoTag(r.fotoAntes)}</div>` : ''}${r.fotoDepois ? `<div class="foto"><div class="cap">Depois</div>${fotoTag(r.fotoDepois)}</div>` : ''}</div>` : ''}
         ${interno && bebGestor() ? `<div><button class="btn sm" data-act="beb-cancelar" data-id="${esc(r.id)}">Cancelar este registro</button></div>` : ''}
@@ -3167,14 +3165,13 @@ function dlgBebLimpeza(id) {
   const agora = new Date(), loc = `${dayStr(agora)}T${pad2(agora.getHours())}:${pad2(agora.getMinutes())}`;
   openModal(`${mHead('Limpeza do ' + esc(b.id), esc(b.local || '') + ' · ' + esc(b.tipo || 'Normal'))}
     <form class="body form" data-submit="beb-limpeza" data-id="${esc(id)}">
-      <div class="row"><div class="field"><label for="bl-data">Quando foi feita *</label><input type="datetime-local" id="bl-data" name="data" required value="${loc}" max="${loc}"></div>
-        <div class="field"><label for="bl-filtro">Filtro *</label><select id="bl-filtro" name="filtro" required><option value="">Escolha…</option>${BEB_FILTRO.map(f => `<option>${f}</option>`).join('')}</select></div></div>
+      <div class="row"><div class="field"><label for="bl-data">Quando foi feita *</label><input type="datetime-local" id="bl-data" name="data" required value="${loc}" max="${loc}"></div></div>
       <div class="field"><span class="lab">Quem fez a limpeza? *</span>${chipsMembros(S.membro ? [S.membro] : [], S.sessao ? S.sessao.funcao : '')}</div>
       <fieldset class="field beb-chk"><legend class="lab">Etapas da limpeza <button type="button" class="btn sm" data-act="beb-tudo">Marcar tudo</button></legend>
         ${BEB_CHECK.map((d, i) => `<label class="chk-l"><input type="checkbox" name="c${i}" value="1"> <span>${esc(d)}</span></label>`).join('')}</fieldset>
       <div class="field"><span class="lab">Ficou funcionando normalmente? *</span><div class="seg" role="radiogroup"><label><input type="radio" name="funcionando" value="Sim" checked> Sim</label><label><input type="radio" name="funcionando" value="Não"> Não</label></div></div>
       <div class="field hidden" id="bl-prob-f"><label for="bl-prob">Qual o problema? *</label><textarea id="bl-prob" name="problema" rows="2" placeholder="Abre um serviço corretivo automaticamente"></textarea></div>
-      <div class="row"><div class="field"><span class="lab">Foto antes (opcional)</span>${pickerHtml('bebantes')}</div><div class="field"><span class="lab">Foto depois *</span>${pickerHtml('bebdepois')}</div></div>
+      <div class="row"><div class="field"><span class="lab">Foto antes *</span>${pickerHtml('bebantes')}</div><div class="field"><span class="lab">Foto depois *</span>${pickerHtml('bebdepois')}</div></div>
       <div class="field"><label for="bl-obs">Observações</label><textarea id="bl-obs" name="obs" rows="2" placeholder="Se alguma etapa não foi feita, explique aqui."></textarea></div>
       <footer style="padding:0;border:0"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar limpeza</button></footer>
     </form>`, 'nofocus');
@@ -3210,17 +3207,17 @@ Object.assign(SUBMIT, {
     const b = bebPor(form.dataset.id); if (!b) return;
     const v = fv(form), tec = chipsSel(form);
     if (!tec.length) return toast('Marque quem fez a limpeza.');
-    if (!v.filtro) return toast('Informe o que foi feito com o filtro.');
     const checklist = BEB_CHECK.map((d, i) => ({ d, ok: !!v['c' + i] }));
     if (checklist.some(c => !c.ok) && !v.obs.trim()) return toast('Marque todas as etapas ou explique nas observações o que não foi feito.');
     if (v.funcionando === 'Não' && !v.problema.trim()) return toast('Descreva o problema do bebedouro.');
+    if (!PEND.bebantes) return toast('Tire a foto antes da limpeza.');
     if (!PEND.bebdepois) return toast('Tire a foto depois da limpeza.');
     const data = new Date(v.data); if (isNaN(data) || data > new Date(Date.now() + 6e4)) return toast('Confira a data da limpeza.');
     const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Salvando…';
     const ok = await salvar(async () => {
-      const fotoAntes = PEND.bebantes ? await enviarFoto(PEND.bebantes) : null, fotoDepois = await enviarFoto(PEND.bebdepois);
+      const fotoAntes = await enviarFoto(PEND.bebantes), fotoDepois = await enviarFoto(PEND.bebdepois);
       const ref = col('bebLimp').doc(), nomes = tec.map(id => (membro(id) || {}).nome || '—');
-      const r = { beb: b.id, local: b.local || '', tipo: b.tipo || 'Normal', data: data.toISOString(), tecnicos: tec, tecNomes: nomes, checklist, filtro: v.filtro,
+      const r = { beb: b.id, local: b.local || '', tipo: b.tipo || 'Normal', data: data.toISOString(), tecnicos: tec, tecNomes: nomes, checklist,
         funcionando: v.funcionando, problema: v.funcionando === 'Não' ? v.problema.trim() : '', obs: v.obs.trim(), fotoAntes, fotoDepois, criadoEm: new Date().toISOString(), criadoPor: quemSou() };
       if (v.funcionando === 'Não') {
         const num = proximoNumero(), sref = col('servicos').doc(), now = new Date().toISOString();
@@ -3284,11 +3281,8 @@ async function baixarEtiquetasBeb(lista, el) {
       const tx = x + side + 5 * MM, tw = lw - side - 7 * MM; let y = yT - hh - 5 * MM;
       const linha = (t, size, font, color = INK, max = 3) => { wrapPdf(font, sane(t), size, tw).slice(0, max).forEach(l => { y -= size * 1.05; page.drawText(l, { x: tx, y, size, font, color }); }); y -= size * 0.4; };
       linha(b.id, 18, F.bold, INK, 1);
-      linha('Bebedouro ' + (b.tipo || 'Normal').toLowerCase(), 10, F.bold, INK, 1);
+      linha('Bebedouro ' + (b.tipo || 'Normal'), 11, F.bold, INK, 2);
       linha(b.local || '', 8, F.reg, MUT, 3);
-      linha(`Limpeza interna a cada ${bebFreq(b.tipo)} dias`, 7.5, F.bold, MUT, 2);
-      page.drawText(sane('Escaneie para ver as limpezas,'), { x: tx, y: yT - lh + 6.5 * MM, size: 6.8, font: F.reg, color: MUT });
-      page.drawText(sane('quem fez e a próxima data.'), { x: tx, y: yT - lh + 3.6 * MM, size: 6.8, font: F.reg, color: MUT });
     });
     pdf.setTitle('Etiquetas QR – Bebedouros');
     await baixar(lista.length === 1 ? `Etiqueta-QR-${lista[0].id}.pdf` : `Etiquetas-QR-Bebedouros-${lista.length}.pdf`, new Blob([await pdf.save()], { type: 'application/pdf' }));
@@ -3317,11 +3311,11 @@ async function baixarRelatorioBeb(el) {
       s.st === 'atrasada' ? `Atrasada ${diasTxt(-s.dias)}` : s.st === 'nunca' ? 'Sem limpeza registrada' : s.dias === 0 ? 'Vence hoje' : `Em dia – faltam ${diasTxt(s.dias)}`], w1, { lc: 3, rep: h1 }));
     y += 5; if (y > 260) nova();
     c.cell(`2. Limpezas realizadas em ${monthLabel(mes)}`, L, y, W, 6.5, { bold: true, size: 9.5, fill: 'navy', white: true }); y += 6.5;
-    const w2 = [26, 18, 46, 40, 18, 42], h2 = () => lin(['Data / hora', 'Código', 'Local', 'Quem fez', 'Filtro', 'Resultado'], w2, { bold: true, fill: true });
+    const w2 = [26, 18, 50, 46, 50], h2 = () => lin(['Data / hora', 'Código', 'Local', 'Quem fez', 'Resultado'], w2, { bold: true, fill: true });
     h2();
     if (!regs.length) lin(['Nenhuma limpeza registrada no mês.'], [W], { left: true });
     regs.forEach(r => { const falt = (r.checklist || []).filter(x => !x.ok).length;
-      lin([fmtDH(r.data), r.beb, r.local || '', (r.tecNomes || []).join(', '), r.filtro || '—', r.funcionando === 'Não' ? 'Com problema: ' + (r.problema || '') : falt ? `Limpo (${falt} etapa(s) não feita(s))` : 'Limpo – todas as etapas'], w2, { lc: 6, rep: h2 }); });
+      lin([fmtDH(r.data), r.beb, r.local || '', (r.tecNomes || []).join(', '), r.funcionando === 'Não' ? 'Com problema: ' + (r.problema || '') : falt ? `Limpo (${falt} etapa(s) não feita(s))` : 'Limpo – todas as etapas'], w2, { lc: 6, rep: h2 }); });
     y += 6; if (y > 268) nova();
     c.text(sane('Etapas de cada limpeza: ' + BEB_CHECK.map((d, i) => `${i + 1}) ${d}`).join('  ')), L, y, W, 16, { size: 6.8 });
     const n = pdf.getPageCount(); pdf.getPages().forEach((p, i) => p.drawText(sane(`Gerado em ${fmtDH(new Date().toISOString())} pelo sistema Manutenção Predial Dome · Folha ${i + 1}/${n}`), { x: 10 * MM, y: 6 * MM, size: 6.5, font: F.reg }));
@@ -3332,8 +3326,8 @@ async function baixarRelatorioBeb(el) {
 function csvBeb() {
   const mes = S.f.bebMes, q = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
   const l = S.bebLimp.filter(r => !r.cancelada && monthKey(r.data) === mes).sort((a, b) => String(a.data).localeCompare(String(b.data)));
-  const head = ['Data', 'Código', 'Local', 'Tipo', 'Quem fez', 'Filtro', 'Etapas feitas', 'Ficou funcionando', 'Problema', 'Observações'];
-  const rows = l.map(r => [fmtDH(r.data), r.beb, r.local, r.tipo, (r.tecNomes || []).join(', '), r.filtro, `${(r.checklist || []).filter(c => c.ok).length}/${BEB_CHECK.length}`, r.funcionando, r.problema, r.obs]);
+  const head = ['Data', 'Código', 'Local', 'Tipo', 'Quem fez', 'Etapas feitas', 'Ficou funcionando', 'Problema', 'Observações'];
+  const rows = l.map(r => [fmtDH(r.data), r.beb, r.local, r.tipo, (r.tecNomes || []).join(', '), `${(r.checklist || []).filter(c => c.ok).length}/${BEB_CHECK.length}`, r.funcionando, r.problema, r.obs]);
   baixar(`Bebedouros-limpeza-${mes}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n'));
 }
 
@@ -3386,7 +3380,7 @@ async function exemplosBeb({ ms, nomes, fx, D, iso }) {
     await col('bebedouros').doc(id).set({ exemplo: true, tipo, local, marca: tipo === 'Industrial' ? 'IBBL' : 'Esmaltec', modelo: '', ativo: true, criadoEm: iso(60, 8) });
     if (dias == null) continue;
     await col('bebLimp').doc('ex-' + id).set({ exemplo: true, beb: id, local, tipo, data: iso(dias, 9), tecnicos: [m], tecNomes: [nm], checklist: BEB_CHECK.map(d => ({ d, ok: true })),
-      filtro: dias > 30 ? 'Trocado' : 'Limpo', funcionando: 'Sim', problema: '', obs: '', fotoAntes: null, fotoDepois: D, criadoEm: iso(dias, 9), criadoPor: nm });
+      funcionando: 'Sim', problema: '', obs: '', fotoAntes: D, fotoDepois: D, criadoEm: iso(dias, 9), criadoPor: nm });
   }
 }
 
