@@ -838,13 +838,12 @@ function viewServicosEquipe() {
   const pend = S.servicos.filter(s => s.status === 'pendente').sort(ordPend);
   const paraMim = pend.filter(s => (s.atribuidos || []).includes(eu) || (!(s.atribuidos || []).length && s.funcao === m.funcao));
   const outros = pend.filter(s => !paraMim.includes(s));
-  const colegas = S.servicos.filter(s => s.status === 'andamento' && !(s.executores || []).includes(eu));
   const sec = (t, l, e) => `<section class="stack"><h2>${t} <span class="tag num">${l.length}</span></h2>${l.length ? l.map(svcCard).join('') : `<p class="muted">${e}</p>`}</section>`;
   return `<div class="head"><div><h1>Olá, ${esc((m.nome || '').split(' ')[0] || 'equipe')}</h1><p>Toque em um serviço para iniciar ou concluir. Terminou o seu? Pode pegar outro da lista.</p></div></div>
     ${sec('Em andamento comigo', meus, 'Você não tem serviço em andamento.')}
     ${sec('Para mim', paraMim, 'Nenhum serviço pendente da sua função agora.')}
     ${sec('Outros serviços disponíveis', outros, 'Não há outros serviços pendentes.')}
-    ${colegas.length ? sec('Em andamento com colegas', colegas, '') : ''}`;
+`;
 }
 function viewHistorico() {
   const eu = S.membro;
@@ -3028,7 +3027,7 @@ const bebPor = id => S.bebedouros.find(b => b.id === id);
 const bebAtivo = b => b && b.ativo !== false;
 const bebFreq = tipo => Math.max(1, Number((S.config.bebFreq || {})[tipo]) || 30);
 const bebGestor = () => S.modo === 'gestor';
-const bebPodeRegistrar = () => S.modo === 'equipe' && !!S.sessao && (!S.config.bebFuncao || S.sessao.funcao === S.config.bebFuncao);
+const bebPodeRegistrar = () => S.modo === 'equipe' && !!S.sessao && S.sessao.funcao === (S.config.bebFuncao || 'Artífice');
 const ordBeb = (a, b) => String(a.id).localeCompare(String(b.id), 'pt-BR', { numeric: true });
 const addDias = (dia, n) => { const d = parseDay(dia); d.setDate(d.getDate() + n); return dayStr(d); };
 const diasTxt = n => n === 1 ? '1 dia' : n + ' dias';
@@ -3184,7 +3183,7 @@ function dlgBebConfig() {
   openModal(`${mHead('Frequência da limpeza', 'A próxima limpeza de cada bebedouro é calculada sozinha a partir da última.')}
     <form class="body form" data-submit="beb-config">
       <div class="row">${BEB_TIPOS.map(t => `<div class="field"><label for="bf-${t}">${t}: a cada quantos dias?</label><input type="number" min="1" max="365" id="bf-${t}" name="f${t}" value="${esc(fr[t] || 30)}" required></div>`).join('')}</div>
-      <div class="field"><label for="bf-fun">Quem registra as limpezas</label><select id="bf-fun" name="funcao"><option value="">Toda a equipe de manutenção</option>${(S.config.funcoes || []).map(x => `<option${x === S.config.bebFuncao ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label for="bf-fun">Quem registra as limpezas</label><select id="bf-fun" name="funcao">${(S.config.funcoes || []).map(x => `<option${x === (S.config.bebFuncao || 'Artífice') ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       <footer style="padding:0;border:0"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
     </form>`);
 }
