@@ -428,6 +428,23 @@ body.apresentar .page{max-width:none}
 @media (max-width:640px){.beb-abre{grid-template-columns:auto 1fr}.beb-st{grid-column:1/-1;align-items:flex-start;text-align:left}.beb-item>.btn{width:100%}}
 .seg label{display:flex;gap:6px;align-items:center;padding:8px 16px;cursor:pointer;font-weight:600}.seg label:has(input:checked){background:var(--primary);color:var(--on-primary)}.seg label input{accent-color:var(--accent)}
 
+/* Resultados v2 */
+.vz-hero2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vz-linha{display:block;width:100%;height:110px;margin-top:10px;overflow:visible}
+.vz-linha-t text{font-size:9px;fill:#c9d6f5}
+.vz-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.vz-kpi{text-align:center;border-top:4px solid #00bbdc}
+.vz-kpi .vz-k{display:block}
+.vz-kpi .vz-n2{display:block;font-size:30px;margin:4px 0}
+.vz-grid2{grid-template-columns:1fr 1fr}
+.vz-c h2,.vz-c>.vz-sub{text-align:center}
+.vz-rosca{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;margin-top:10px}
+.vz-rosca svg{width:190px;height:190px}
+.vz-rosca-l{font-size:8px;text-anchor:middle;fill:var(--muted)}
+.vz-leg-c{flex-direction:column;gap:10px;display:flex}
+.vz-sq{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media (max-width:900px){.vz-hero2,.vz-grid2{grid-template-columns:1fr}.vz-kpis{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -3389,6 +3406,19 @@ NAV.gestor.splice(1, 0, ['resultados', 'Resultados', 'trend']);
 Object.assign(S.f, { resPer: '6' });
 const RES_PER = [['1', 'Este mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses']];
 
+/* histórico informado pelo usuário (planilha "Relatório Manutenção" 2026, jan–out), antes do app */
+const HIST_MANUT = (() => {
+  const d = { 'Artífice': [[4, 8, 18, 5, 14, 14, 10, 5, 8, 3], [24, 15, 12, 12, 9, 7, 5, 12, 14, 6]],
+    'Carpinteiro': [[6, 16, 15, 2, 13, 16, 10, 14, 7, 13], [22, 20, 2, 38, 33, 26, 11, 20, 24, 11]],
+    'Civil': [[8, 8, 9, 5, 10, 5, 4, 3, 5, 10], [6, 5, 10, 13, 11, 2, 7, 5, 3, 2]],
+    'Op. de Roçadeira': [[12, 13, 19, 8, 14, 14, 3, 12, 11, 8], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] };
+  const out = {};
+  for (let m = 0; m < 10; m++) { const k = '2026-' + String(m + 1).padStart(2, '0'); out[k] = {}; for (const f in d) out[k][f] = { p: d[f][0][m], c: d[f][1][m] }; }
+  return out;
+})();
+const histMes = k => { const h = HIST_MANUT[k]; if (!h) return { tot: 0, p: 0, c: 0, f: {} }; let p = 0, c = 0; const f = {}; for (const x in h) { p += h[x].p; c += h[x].c; f[x] = h[x].p + h[x].c; } return { tot: p + c, p, c, f }; };
+const ehPrev = s => s.origem === 'preventiva' || /preventiva/i.test(s.tipo || '');
+
 function resDados() {
   const n = +S.f.resPer || 6, agora = new Date(), at = monthKey(agora);
   const meses = []; for (let i = n - 1; i >= 0; i--) meses.push(mkAdd(at, -i));
@@ -3403,20 +3433,25 @@ function resDados() {
   // 12 meses fixos para as minicurvas
   const m12 = []; for (let i = 11; i >= 0; i--) m12.push(mkAdd(at, -i));
   const porMes = meses.map(k => S.servicos.filter(s => s.status === 'realizado' && s.concluidoEm && monthKey(s.concluidoEm) === k));
+  const porMesN = meses.map((k, i) => porMes[i].length + histMes(k).tot);
+  const hP = meses.map(histMes), hAnt = mesesAnt.map(histMes);
   const funcoes = (S.config.funcoes || []).slice();
   concl.forEach(s => { if (s.funcao && !funcoes.includes(s.funcao)) funcoes.push(s.funcao); });
-  const porEquipe = funcoes.map((f, i) => ({ f, i, n: concl.filter(s => s.funcao === f).length })).filter(x => x.n || (S.config.funcoes || []).includes(x.f));
+  Object.keys(HIST_MANUT['2026-01']).forEach(f => { if (!funcoes.includes(f)) funcoes.push(f); });
+  const porEquipe = funcoes.map((f, i) => ({ f, i, n: concl.filter(s => s.funcao === f).length + hP.reduce((a, h) => a + (h.f[f] || 0), 0) })).filter(x => x.n || (S.config.funcoes || []).includes(x.f));
   const locais = {}; concl.forEach(s => { const l = (s.local || 'Sem local').split(' – ')[0].trim(); locais[l] = (locais[l] || 0) + 1; });
   const topLocais = Object.entries(locais).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const prevent = concl.filter(s => s.origem === 'preventiva' || /preventiva/i.test(s.tipo || '')).length;
+  const prevent = concl.filter(ehPrev).length + hP.reduce((a, h) => a + h.p, 0);
+  const totConcl = concl.length + hP.reduce((a, h) => a + h.tot, 0), totAnt = conclAnt.length + hAnt.reduce((a, h) => a + h.tot, 0);
   return {
-    n, meses, at, concl, conclAnt, recebidos, durs, em48, porMes, porEquipe, topLocais, prevent,
+    n, meses, at, m12, concl, conclAnt, recebidos, durs, em48, porMes, porMesN, porEquipe, topLocais, prevent, totConcl, totAnt,
     aprovados: recebidos.filter(s => !['aguardando', 'recusada'].includes(s.status)).length,
     recusados: recebidos.filter(s => s.status === 'recusada').length,
     concluidosDosRecebidos: recebidos.filter(s => s.status === 'realizado').length,
     abertos: S.servicos.filter(s => ['aguardando', 'pendente', 'andamento'].includes(s.status)).length,
     custo: concl.reduce((a, s) => a + (Number(s.custo) || 0), 0),
-    spark: m12.map(k => S.servicos.filter(s => s.status === 'realizado' && s.concluidoEm && monthKey(s.concluidoEm) === k).length),
+    spark: m12.map(k => S.servicos.filter(s => s.status === 'realizado' && s.concluidoEm && monthKey(s.concluidoEm) === k).length + histMes(k).tot),
+    sparkRec: m12.map(k => S.servicos.filter(s => s.criadoEm && monthKey(s.criadoEm) === k).length),
   };
 }
 const pctTxt = v => v == null ? '—' : Math.round(v * 100) + '%';
@@ -3436,6 +3471,22 @@ function vzSpark(vals) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   const last = pts[pts.length - 1];
   return `<svg class="vz-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d} L${w} ${h} L0 ${h}Z" class="vz-spark-a"/><path d="${d}" class="vz-spark-l"/><circle cx="${last[0]}" cy="${last[1]}" r="3" class="vz-spark-d"/></svg>`;
+}
+function vzLinha(vals, ks) {
+  const w = 320, h = 96, mx = Math.max(1, ...vals), st = (w - 16) / (vals.length - 1);
+  const pts = vals.map((v, i) => [8 + i * st, 70 - (v / mx) * 60]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), last = pts[pts.length - 1];
+  const lab = ks.map((k, i) => i % 2 === ks.length % 2 || i === ks.length - 1 ? `<text x="${pts[i][0].toFixed(1)}" y="92" text-anchor="${i === 0 ? 'start' : i === ks.length - 1 ? 'end' : 'middle'}">${MESES_L[+k.slice(5) - 1].slice(0, 3).toLowerCase()}</text>` : '').join('');
+  return `<svg class="vz-linha" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d} L${last[0]} 76 L8 76Z" class="vz-spark-a"/><path d="${d}" class="vz-spark-l"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 5 : 2.5}" class="vz-spark-d" data-tip="<b>${MESES_L[+ks[i].slice(5) - 1]}</b><br>${vals[i]}"/>`).join('')}<g class="vz-linha-t">${lab}</g></svg>`;
+}
+function vzRosca(p, c) {
+  const t = p + c; if (!t) return '<p class="muted vz-vazio">Sem serviços concluídos no período.</p>';
+  const r = 42, L = 2 * Math.PI * r, fp = p / t;
+  return `<div class="vz-rosca"><svg viewBox="0 0 100 100" role="img" aria-label="Preventiva ${pctTxt(fp)}, corretiva ${pctTxt(1 - fp)}">
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="#00bbdc" stroke-width="14"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--s1)" stroke-width="14" stroke-dasharray="${(L * fp).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)" class="vz-rosca-p"/>
+    <text x="50" y="50" class="vz-ring-v" style="font-size:17px">${pctTxt(fp)}</text><text x="50" y="66" class="vz-rosca-l">preventiva</text></svg>
+    <div class="vz-leg vz-leg-c"><span><i class="vz-sq" style="background:var(--s1)"></i>Preventiva <b class="num">${p}</b></span><span><i class="vz-sq" style="background:#00bbdc"></i>Corretiva <b class="num">${c}</b></span></div></div>`;
 }
 function vzColunas(D) {
   const vals = D.porMes.map(l => l.length), mx = Math.max(1, ...vals), H = 190;
@@ -3477,11 +3528,11 @@ function vzLocais(D) {
   return `<ol class="vz-rank">${D.topLocais.map(([l, v], i) => `<li data-tip="<b>${esc(l)}</b><br>${v} serviço(s)"><span class="vz-rk num">${i + 1}</span><span class="vz-rk-l">${esc(l)}</span><span class="vz-rk-t"><span style="width:${v / mx * 100}%;--d:${i * 80}ms"></span></span><b class="num">${v}</b></li>`).join('')}</ol>`;
 }
 function resDestaques(D) {
-  const out = [], tot = D.concl.length, ant = D.conclAnt.length;
+  const out = [], tot = D.totConcl, ant = D.totAnt;
   if (tot) {
-    const best = D.porMes.map(l => l.length), bi = best.indexOf(Math.max(...best));
+    const best = D.porMesN, bi = best.indexOf(Math.max(...best));
     if (D.n > 1 && best[bi]) out.push(['Melhor mês', `${MESES_L[+D.meses[bi].slice(5) - 1]} teve ${best[bi]} serviços concluídos, o maior volume do período.`]);
-    if (D.durs.length) out.push(['Agilidade', `${pctTxt(D.em48 / D.durs.length)} dos serviços foram resolvidos em até 48 horas depois do pedido.`]);
+    if (D.durs.length) out.push(['SLA', `${pctTxt(D.em48 / D.durs.length)} dos serviços foram resolvidos em até 48 horas depois do pedido.`]);
     const top = D.porEquipe.slice().sort((a, b) => b.n - a.n)[0];
     if (top && top.n) out.push(['Equipe com mais entregas', `${top.f}: ${top.n} serviço(s), ${pctTxt(top.n / tot)} de tudo o que foi concluído.`]);
     if (ant) { const v = (tot - ant) / ant; out.push(['Comparação', `${v >= 0 ? 'Aumento' : 'Redução'} de ${pctTxt(Math.abs(v))} nas entregas em relação ao período anterior (${ant} → ${tot}).`]); }
@@ -3492,39 +3543,41 @@ function resDestaques(D) {
 }
 
 function viewResultados() {
-  const D = resDados(), tot = D.concl.length, ant = D.conclAnt.length;
+  const D = resDados(), tot = D.totConcl, ant = D.totAnt;
   const delta = ant ? (tot - ant) / ant : null;
   const pmoc = S.pmocEquip.length ? statsCiclo() : null;
   const tm = D.durs.length ? D.durs.reduce((a, b) => a + b, 0) / D.durs.length : 0;
+  const rec = D.recebidos.length, atend = rec ? D.concluidosDosRecebidos / rec : null;
   const perTxt = D.n === 1 ? MESES_L[+D.at.slice(5) - 1] + ' de ' + D.at.slice(0, 4) : `${mkCurto(D.meses[0])} a ${mkCurto(D.at)}`;
   const seg = RES_PER.map(([v, l]) => `<button aria-pressed="${S.f.resPer === v}" data-act="res-per" data-v="${v}">${l}</button>`).join('');
+  const kpi = (k, v, sub, cnt) => `<div class="vz-card vz-kpi"><span class="vz-k">${k}</span><span class="vz-n2 num"${cnt != null ? ` data-count="${cnt}"` : ''}>${v}</span><span class="vz-sub">${sub}</span></div>`;
   return `<div class="vz">
-    <div class="head vz-head"><div><h1>Resultados da Manutenção</h1><p>Facilities · ${esc(S.config.cliente && S.config.cliente !== 'USO INTERNO' ? S.config.cliente : 'Dome Serviços Integrados')} · <b>${esc(perTxt)}</b></p></div>
+    <div class="head vz-head"><div><h1>Indicadores de desempenho da manutenção</h1><p>Facilities · Dome Serviços Integrados · competência <b>${esc(perTxt)}</b></p></div>
       <div class="acts vz-noprint"><div class="seg" role="group" aria-label="Período">${seg}</div>
-        <button class="btn" data-act="res-apresentar">${icon('grid')}Modo apresentação</button><button class="btn" data-act="res-imprimir">${icon('doc')}PDF</button></div></div>
-    <section class="vz-hero">
-      <div class="vz-card vz-big"><span class="vz-k">Serviços concluídos</span><span class="vz-n num" data-count="${tot}">${tot}</span>
-        <span class="vz-delta ${delta == null ? '' : delta >= 0 ? 'up' : 'down'}">${delta == null ? 'primeiro período registrado' : `${delta >= 0 ? '▲' : '▼'} ${pctTxt(Math.abs(delta))} vs. período anterior`}</span>${vzSpark(D.spark)}<span class="vz-cap">últimos 12 meses</span></div>
-      <div class="vz-card vz-gauge">${vzRing(D.durs.length ? D.em48 / D.durs.length : null, 'var(--s3)', 'Resolvidos em até 48 h')}<div><span class="vz-k">Resolvidos em até 48 h</span><span class="vz-sub">do pedido à conclusão · ${D.em48} de ${D.durs.length}</span></div></div>
-      <div class="vz-card vz-gauge">${vzRing(pmoc ? pmoc.pct : null, 'var(--s1)', 'PMOC em dia')}<div><span class="vz-k">PMOC do ar-condicionado em dia</span><span class="vz-sub">${pmoc ? `${pmoc.ok} de ${pmoc.prev} preventivas do ciclo` : 'sem aparelhos cadastrados'}</span></div></div>
-      <div class="vz-card vz-mini"><div><span class="vz-k">Tempo médio de atendimento</span><span class="vz-n2 num">${durHum(tm)}</span></div>
-        <div><span class="vz-k">Em aberto agora</span><span class="vz-n2 num">${D.abertos}</span></div>
-        <div><span class="vz-k">Preventivas no período</span><span class="vz-n2 num">${D.prevent}</span></div>
-        <div><span class="vz-k">Materiais aplicados</span><span class="vz-n2 num">${brl(D.custo)}</span></div></div>
+        <button class="btn" data-act="res-apresentar">${icon('grid')}Apresentar</button><button class="btn" data-act="res-imprimir">${icon('doc')}PDF</button></div></div>
+    <section class="vz-hero2">
+      <div class="vz-card vz-big"><span class="vz-k">Ordens de serviço concluídas</span><span class="vz-n num" data-count="${tot}">${tot}</span>
+        <span class="vz-delta ${delta == null ? '' : delta >= 0 ? 'up' : 'down'}">${delta == null ? 'primeiro período registrado' : `${delta >= 0 ? '▲' : '▼'} ${pctTxt(Math.abs(delta))} vs. período anterior`}</span>${vzLinha(D.spark, D.m12)}<span class="vz-cap">evolução dos últimos 12 meses</span></div>
+      <div class="vz-card vz-big"><span class="vz-k">Solicitações recebidas</span><span class="vz-n num" data-count="${rec}">${rec}</span>
+        <span class="vz-delta">${atend == null ? 'sem solicitações no período' : `${pctTxt(atend)} atendidas`}</span>${vzLinha(D.sparkRec, D.m12)}<span class="vz-cap">registradas pelo app (desde nov/2026)</span></div>
     </section>
-    <section class="vz-grid">
-      <div class="vz-card vz-w2"><h2>Entregas mês a mês</h2><p class="vz-sub">Serviços concluídos por mês${D.n > 1 ? ' · o destaque marca o melhor mês' : ''}</p>${vzColunas(D)}</div>
-      <div class="vz-card"><h2>Por equipe</h2><p class="vz-sub">Serviços concluídos no período</p>${vzBarrasEquipe(D)}</div>
+    <section class="vz-kpis">
+      ${kpi('Cumprimento de prazo (SLA 48 h)', pctTxt(D.durs.length ? D.em48 / D.durs.length : null), `${D.em48} de ${D.durs.length} OS do app`)}
+      ${kpi('Tempo médio de atendimento (MTTR)', durHum(tm), 'do pedido à conclusão')}
+      ${kpi('Backlog (OS em aberto)', D.abertos, 'aguardando ou em execução', D.abertos)}
+      ${kpi('PMOC em dia', pctTxt(pmoc ? pmoc.pct : null), pmoc ? `${pmoc.ok} de ${pmoc.prev} preventivas do ciclo` : 'sem aparelhos cadastrados')}
     </section>
-    <section class="vz-grid">
-      <div class="vz-card vz-w2"><h2>Ar-condicionado: ${S.pmocEquip.length} aparelhos no PMOC</h2><p class="vz-sub">Cada ponto é um aparelho · situação da preventiva de ${MESES_L[+mesAtual().slice(5) - 1]} (passe o mouse para ver qual)</p>${vzWaffle()}</div>
-      <div class="vz-card"><h2>Do pedido à entrega</h2><p class="vz-sub">Solicitações abertas no período</p>${vzFunil(D)}</div>
+    <section class="vz-grid vz-grid2">
+      <div class="vz-card vz-c"><h2>Distribuição por tipo de manutenção</h2><p class="vz-sub">Preventiva x corretiva no período</p>${vzRosca(D.prevent, tot - D.prevent)}</div>
+      <div class="vz-card vz-c"><h2>Produtividade por especialidade</h2><p class="vz-sub">OS concluídas no período</p>${vzBarrasEquipe(D)}</div>
     </section>
-    <section class="vz-grid">
-      <div class="vz-card vz-w2"><h2>Destaques</h2><div class="vz-insights">${resDestaques(D).map(([t, x], i) => `<div class="vz-ins" style="--d:${i * 90}ms"><span class="vz-ins-k">${esc(t)}</span><p>${esc(x)}</p></div>`).join('')}</div></div>
-      <div class="vz-card"><h2>Onde mais atuamos</h2><p class="vz-sub">Locais com mais serviços concluídos</p>${vzLocais(D)}</div>
+    <section class="vz-grid vz-grid2">
+      <div class="vz-card vz-c"><h2>Locais com maior demanda de manutenção</h2><p class="vz-sub">Top 5 por OS concluídas no app</p>${vzLocais(D)}</div>
+      <div class="vz-card vz-c"><h2>Destaques do período</h2><div class="vz-insights">${resDestaques(D).map(([t, x], i) => `<div class="vz-ins" style="--d:${i * 90}ms"><span class="vz-ins-k">${esc(t)}</span><p>${esc(x)}</p></div>`).join('')}</div></div>
     </section>
-    <p class="small muted vz-rodape">Dados do sistema Manutenção Predial Dome · atualizado em ${fmtDH(new Date().toISOString())}</p>
+    <section class="vz-grid"><div class="vz-card vz-w2 vz-c"><h2>Ar-condicionado: ${S.pmocEquip.length} aparelhos no PMOC</h2><p class="vz-sub">Situação da preventiva de ${MESES_L[+mesAtual().slice(5) - 1]} · cada ponto é um aparelho</p>${vzWaffle()}</div>
+      <div class="vz-card vz-c"><h2>Do pedido à entrega</h2><p class="vz-sub">Solicitações abertas no período</p>${vzFunil(D)}</div></section>
+    <p class="small muted vz-rodape">Jan–out/2026: histórico da planilha Relatório Manutenção · a partir de nov/2026: sistema Manutenção Predial Dome · atualizado em ${fmtDH(new Date().toISOString())}</p>
     <div class="vz-tip" role="tooltip" hidden></div></div>`;
 }
 VIEWS.resultados = viewResultados;
