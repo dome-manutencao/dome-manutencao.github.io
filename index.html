@@ -2351,8 +2351,14 @@ function dlgEquip(id) {
         <div class="field"><label for="eq-plano">Entra no cronograma</label><select id="eq-plano" name="plano"><option value="1"${e.plano !== false ? ' selected' : ''}>Sim</option><option value="0"${e.plano === false ? ' selected' : ''}>Não</option></select></div>
         <div class="field"><label for="eq-desde">No plano desde (mês)</label><input type="month" id="eq-desde" name="desde" value="${esc(e.desde || '')}"></div></div>` : ''}
       <div class="field"><label for="eq-obs">Observações</label><textarea id="eq-obs" name="obs" rows="2">${esc(e.obs || '')}</textarea></div>
-      <footer style="padding:0;border:0"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
+      <footer style="padding:0;border:0">${g && !novo ? `<button type="button" class="btn danger" data-act="pmoc-eq-excluir" data-id="${esc(id)}" style="margin-right:auto">Excluir equipamento</button>` : ''}<button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
     </form><datalist id="dl-areas">${areasPmoc().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`);
+}
+async function excluirEquip(id) {
+  const e = eqPor(id); if (!pmocGestor() || !e) return;
+  const nReg = S.pmocReg.filter(r => r.equip === id).length;
+  if (!await confirmar(`Excluir ${id}?`, `${e.tag || ''} · ${e.area} – ${e.setor}. O aparelho sai da lista e do cronograma do PMOC.${nReg ? ` As ${nReg} manutenções já registradas continuam no histórico e nos relatórios.` : ''} Não dá para desfazer.`, 'Excluir', true)) return;
+  if (await salvar(() => col('pmocEquip').doc(id).delete(), 'Equipamento excluído.')) closeModal();
 }
 async function submitEquip(form) {
   const v = fv(form), g = pmocGestor(), id = (form.dataset.id || v.id || '').trim().toUpperCase(), ant = eqPor(id);
@@ -2507,6 +2513,7 @@ Object.assign(ACT, {
   'pmoc-prod-del': el => el.closest('.prod').remove(),
   'pmoc-eq-novo': () => dlgEquip(),
   'pmoc-eq-editar': el => dlgEquip(el.dataset.id),
+  'pmoc-eq-excluir': el => excluirEquip(el.dataset.id),
   'pmoc-ar-novo': () => dlgAr(), 'pmoc-ar-editar': el => dlgAr(el.dataset.id),
   'pmoc-doc-novo': () => dlgDoc(), 'pmoc-doc-editar': el => dlgDoc(el.dataset.id),
   async 'pmoc-doc-excluir'(el) { if (await confirmar('Excluir documento', 'O documento sai da lista de auditoria.', 'Excluir', true) && await salvar(() => col('pmocDocs').doc(el.dataset.id).delete(), 'Documento excluído.')) closeModal(); },
@@ -3408,12 +3415,12 @@ const RES_PER = [['1', 'Este mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', 
 
 /* histórico informado pelo usuário (planilha "Relatório Manutenção" 2026, jan–out), antes do app */
 const HIST_MANUT = (() => {
-  const d = { 'Artífice': [[4, 8, 18, 5, 14, 14, 10, 5, 8, 3], [24, 15, 12, 12, 9, 7, 5, 12, 14, 6]],
-    'Carpinteiro': [[6, 16, 15, 2, 13, 16, 10, 14, 7, 13], [22, 20, 2, 38, 33, 26, 11, 20, 24, 11]],
-    'Civil': [[8, 8, 9, 5, 10, 5, 4, 3, 5, 10], [6, 5, 10, 13, 11, 2, 7, 5, 3, 2]],
-    'Op. de Roçadeira': [[12, 13, 19, 8, 14, 14, 3, 12, 11, 8], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] };
+  const d = { 'Artífice': [[4, 8, 18, 5, 14, 14, 10, 5, 8, 3, 5], [24, 15, 12, 12, 9, 7, 5, 12, 14, 6, 6]],
+    'Carpinteiro': [[6, 16, 15, 2, 13, 16, 10, 14, 7, 13, 10], [22, 20, 2, 38, 33, 26, 11, 20, 24, 11, 12]],
+    'Civil': [[8, 8, 9, 5, 10, 5, 4, 3, 5, 10, 9], [6, 5, 10, 13, 11, 2, 7, 5, 3, 2, 3]],
+    'Op. de Roçadeira': [[12, 13, 19, 8, 14, 14, 3, 12, 11, 8, 9], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] };
   const out = {};
-  for (let m = 0; m < 10; m++) { const k = '2026-' + String(m + 1).padStart(2, '0'); out[k] = {}; for (const f in d) out[k][f] = { p: d[f][0][m], c: d[f][1][m] }; }
+  for (let m = 0; m < 11; m++) { const k = '2026-' + String(m + 1).padStart(2, '0'); out[k] = {}; for (const f in d) out[k][f] = { p: d[f][0][m], c: d[f][1][m] }; }
   return out;
 })();
 const histMes = k => { const h = HIST_MANUT[k]; if (!h) return { tot: 0, p: 0, c: 0, f: {} }; let p = 0, c = 0; const f = {}; for (const x in h) { p += h[x].p; c += h[x].c; f[x] = h[x].p + h[x].c; } return { tot: p + c, p, c, f }; };
