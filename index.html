@@ -669,6 +669,13 @@ function openModal(html, cls = '') {
   return o;
 }
 function closeModal() { const o = $('#overlay'); if (o) o.remove(); if (modalCleanup) { modalCleanup(); modalCleanup = null; } }
+/* nome completo de quem aprovou/alterou (os registros guardam o e-mail) */
+const NOMES_PESSOAS = { 'joao.rangel@dome.services': 'João Guilherme Rangel', 'amanda.freitas@dome.services': 'Amanda Freitas' };
+function nomeDe(x) {
+  const v = String(x || '').trim(); if (!v.includes('@')) return v;
+  const e = v.toLowerCase(), cfg = (S.config && S.config.nomes) || {};
+  return cfg[e] || NOMES_PESSOAS[e] || e.split('@')[0].split(/[._-]+/).filter(Boolean).map(p => p[0].toUpperCase() + p.slice(1)).join(' ');
+}
 function confirmar(titulo, texto, ok = 'Confirmar', perigo = false) {
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'overlay'; o.style.zIndex = 70;
@@ -815,7 +822,8 @@ function viewSolicitacoes() {
       <div class="dl"><div><span class="k">Solicitante</span><span>${esc(so.nome || '—')}</span></div>
         <div><span class="k">Empresa</span><span>${esc(so.empresa || so.setor || '—')}</span></div>
         <div><span class="k">E-mail</span><span style="overflow-wrap:anywhere">${esc(so.email || so.contato || '—')}</span></div>
-        <div><span class="k">Local</span><span>${esc(s.local || '—')}</span></div></div>
+        <div><span class="k">Local</span><span>${esc(s.local || '—')}</span></div>
+        ${s.decididoPor && s.status !== 'aguardando' ? `<div><span class="k">${s.status === 'recusada' ? 'Recusado por' : 'Aprovado por'}</span><span>${esc(nomeDe(s.decididoPor))} · ${fmtDH(s.decididoEm)}</span></div>` : ''}</div>
       ${s.status === 'recusada' ? `<p class="banner"><b>Motivo da recusa:</b> ${esc(s.motivoRecusa || '—')}</p>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn" data-act="abrir" data-id="${esc(s.id)}">Ver detalhes</button>
@@ -1145,7 +1153,7 @@ async function desenharRelatorio(pdf, F, logo, s, extra) {
   if (s.origem === 'solicitacao') id1.push(['Solicitante', [sol.nome, sol.empresa].filter(Boolean).join(' – ')], ['E-mail do solicitante', sol.email || '—']);
   if (plano) id1.push(['Plano preventivo', plano.titulo || '—'], ['Periodicidade', (PERIODOS[plano.periodicidade] || [plano.periodicidade || '—'])[0]]);
   if (reg || s.origem === 'pmoc') id1.push(['Registro PMOC de origem', reg ? `${reg.os} – ${reg.equip}` : '—'], ['Equipamento', reg ? `${reg.equip} · TAG ${reg.tag || '—'} · ${reg.setor || ''}` : '—']);
-  id1.push(['Solicitado / programado em', fmtDH(s.criadoEm)], ['Aprovado em', s.decididoEm ? fmtDH(s.decididoEm) + (s.decididoPor ? ' por ' + s.decididoPor : '') : '—'], ['Prazo', s.prazo ? fmtDay(s.prazo) : 'Sem prazo definido']);
+  id1.push(['Solicitado / programado em', fmtDH(s.criadoEm)], ['Aprovado em', s.decididoEm ? fmtDH(s.decididoEm) + (s.decididoPor ? ' por ' + nomeDe(s.decididoPor) : '') : '—'], ['Prazo', s.prazo ? fmtDay(s.prazo) : 'Sem prazo definido']);
   R.kv(id1, 3);
   R.st.c.cell('Descrição solicitada', L, st.y, W, 5, { bold: true, size: 8, align: 'left', pad: 1.6 }); st.y += 5;
   R.texto([s.descricao, s.detalhes].filter(Boolean).join('\n'), 9);
@@ -1270,8 +1278,8 @@ async function baixarPdfProdutividade(el) {
 }
 function exportarCsv() {
   const l = relFiltrados(); const q = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
-  const head = ['Nº', 'Tipo', 'Função', 'Local', 'Serviço realizado', 'Cliente', 'Solicitante', 'Empresa', 'E-mail', 'Aprovado em', 'Início', 'Término', 'Quem executou', 'Materiais', 'Custo (R$)', 'Pendência', 'Observações'];
-  const rows = l.map(s => [s.numero, s.tipo, s.funcao, s.local, s.atividade || s.descricao, clienteDe(s), (s.solicitante || {}).nome, (s.solicitante || {}).empresa, (s.solicitante || {}).email, fmtDH(s.decididoEm), fmtDH(s.iniciadoEm), fmtDH(s.concluidoEm), (s.executores || []).map(i => nomeExec(s, i)).join(', '),
+  const head = ['Nº', 'Tipo', 'Função', 'Local', 'Serviço realizado', 'Cliente', 'Solicitante', 'Empresa', 'E-mail', 'Aprovado em', 'Aprovado por', 'Início', 'Término', 'Quem executou', 'Materiais', 'Custo (R$)', 'Pendência', 'Observações'];
+  const rows = l.map(s => [s.numero, s.tipo, s.funcao, s.local, s.atividade || s.descricao, clienteDe(s), (s.solicitante || {}).nome, (s.solicitante || {}).empresa, (s.solicitante || {}).email, fmtDH(s.decididoEm), nomeDe(s.decididoPor), fmtDH(s.iniciadoEm), fmtDH(s.concluidoEm), (s.executores || []).map(i => nomeExec(s, i)).join(', '),
     (s.materiais || []).map(m => `${m.qtd || 1}x ${m.item}`).join('; '), (Number(s.custo) || 0).toFixed(2).replace('.', ','), s.pend ? (s.pendDesc || 'Sim') : 'Não', s.obs]);
   baixar(`Servicos-Manutencao-${S.f.relMes || 'todos'}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n'));
 }
@@ -1305,7 +1313,7 @@ function abrirServico(id) {
   const eu = S.modo === 'equipe' ? S.membro : null;
   const tl = [
     [s.criadoEm, s.origem === 'solicitacao' ? `Solicitado por ${so.nome || '—'}` : s.origem === 'preventiva' ? 'Gerado pela manutenção programada' : s.origem === 'bebedouro' ? 'Aberto pela limpeza do bebedouro' : 'Aberto pela gestão'],
-    s.status === 'recusada' ? [s.decididoEm, 'Recusado'] : [s.decididoEm, 'Aprovado' + ((s.atribuidos || []).length ? ' e direcionado para ' + s.atribuidos.map(i => (membro(i) || {}).nome || '—').join(', ') : '')],
+    s.status === 'recusada' ? [s.decididoEm, 'Recusado' + (s.decididoPor ? ' por ' + nomeDe(s.decididoPor) : '')] : [s.decididoEm, 'Aprovado' + (s.decididoPor ? ' por ' + nomeDe(s.decididoPor) : '') + ((s.atribuidos || []).length ? ' e direcionado para ' + s.atribuidos.map(i => (membro(i) || {}).nome || '—').join(', ') : '')],
     s.status !== 'recusada' ? [s.iniciadoEm, 'Iniciado' + ((s.executores || []).length ? ' por ' + s.executores.map(i => nomeExec(s, i)).join(', ') : '')] : null,
     s.status !== 'recusada' ? [s.concluidoEm, 'Concluído' + (s.iniciadoEm && s.concluidoEm ? ' · duração ' + durTxt(new Date(s.concluidoEm) - new Date(s.iniciadoEm)) : '')] : null,
   ].filter(Boolean);
@@ -2318,7 +2326,7 @@ function abrirPmocReg(id) {
       ${(r.checklist || []).length ? `<div class="tw"><table><thead><tr><th>Nº</th><th>Atividade</th><th>Resultado</th></tr></thead><tbody>${r.checklist.map(c => `<tr><td>${esc(c.n)}</td><td class="small">${esc(c.d)}${c.obs ? `<br><b>${esc(c.obs)}</b>${c.fix ? ' (corrigido na hora)' : ''}` : ''}</td><td><span class="pill ${c.r === 'OK' ? 'realizado' : c.r === 'NC' ? 'atrasada' : ''}">${esc(c.r || '—')}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       ${r.fotoAntes || r.fotoDepois ? `<div class="fotos">${r.fotoAntes ? `<div class="foto"><div class="cap">Antes</div>${fotoTag(r.fotoAntes)}</div>` : ''}${r.fotoDepois ? `<div class="foto"><div class="cap">Depois</div>${fotoTag(r.fotoDepois)}</div>` : ''}</div>` : ''}
       ${r.obs ? `<p><b>Observações:</b> ${esc(r.obs)}</p>` : ''}
-      ${(r.historico || []).length ? `<details><summary><b>Histórico de alterações (${r.historico.length})</b></summary><ul class="small">${r.historico.map(h => `<li>${fmtDH(h.em)} – ${esc(h.acao)} por ${esc(h.por)}${h.motivo ? ': ' + esc(h.motivo) : ''}${(h.campos || []).length ? ' [' + esc(h.campos.join(', ')) + ']' : ''}</li>`).join('')}</ul></details>` : ''}
+      ${(r.historico || []).length ? `<details><summary><b>Histórico de alterações (${r.historico.length})</b></summary><ul class="small">${r.historico.map(h => `<li>${fmtDH(h.em)} – ${esc(h.acao)} por ${esc(nomeDe(h.por))}${h.motivo ? ': ' + esc(h.motivo) : ''}${(h.campos || []).length ? ' [' + esc(h.campos.join(', ')) + ']' : ''}</li>`).join('')}</ul></details>` : ''}
       <p class="muted small">Registrado por ${esc(r.criadoPor || '—')} em ${fmtDH(r.criadoEm)}.</p>
       ${bg.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${bg.join('')}</div>` : ''}
     </div><footer>${bt.join('')}</footer>`, 'nofocus');
@@ -2620,7 +2628,7 @@ async function fichaPmoc(D, r) {
   if (ant || dep) { st.precisa(75); secao(st, 'Registro fotográfico'); st.c.cell('Antes', 10, st.y, 95, 5, { bold: true, size: 8 }); st.c.cell('Depois', 105, st.y, 95, 5, { bold: true, size: 8 }); st.y += 5; st.c.box(10, st.y, 95, 55); st.c.box(105, st.y, 95, 55); if (ant) st.c.img(ant, 10, st.y, 95, 55); else st.c.text('Sem foto', 10, st.y, 95, 55, { size: 8 }); if (dep) st.c.img(dep, 105, st.y, 95, 55); else st.c.text('Sem foto', 105, st.y, 95, 55, { size: 8 }); st.y += 55; }
   if (r.obs) { secao(st, 'Observações / pendências'); paragrafo(st, r.obs); }
   const s = svcDoReg(r); if (s) { secao(st, 'Tratamento das não conformidades'); paragrafo(st, `Serviço corretivo nº ${s.numero || '—'} aberto em ${fmtD(s.criadoEm)} – situação: ${(STATUS[s.status] || ['—'])[0]}${s.concluidoEm ? ', concluído em ' + fmtD(s.concluidoEm) : ''}.`); }
-  if ((r.historico || []).length) { secao(st, 'Histórico de alterações'); tabela(st, [{ t: 'Data', w: 30 }, { t: 'Ação', w: 25 }, { t: 'Por', w: 45 }, { t: 'Motivo / campos', w: 90 }], r.historico.map(h => [fmtDH(h.em), h.acao, h.por, [h.motivo, (h.campos || []).join(', ')].filter(Boolean).join(' – ')]), { auto: true }); }
+  if ((r.historico || []).length) { secao(st, 'Histórico de alterações'); tabela(st, [{ t: 'Data', w: 30 }, { t: 'Ação', w: 25 }, { t: 'Por', w: 45 }, { t: 'Motivo / campos', w: 90 }], r.historico.map(h => [fmtDH(h.em), h.acao, nomeDe(h.por), [h.motivo, (h.campos || []).join(', ')].filter(Boolean).join(' – ')]), { auto: true }); }
   secao(st, 'Assinaturas'); st.precisa(30);
   let sig = {}; try { const d = await S.db.doc('pmocSig/' + r.id).get(); if (d.exists) sig = d.data(); } catch (e) { /* sem assinaturas */ }
   const execs = (r.tecnicos || []).length ? r.tecnicos : [null], w = 190 / (execs.length + 1);
@@ -2703,7 +2711,7 @@ async function baixarDossiePmoc(el) {
       regs.map(r => { const m = r.med || {}; return [r.os, fmtD(r.data), r.equip, r.tipo.replace('Preventiva ', 'Prev. '), r.status, [...(r.tecNomes || []), r.tecExterno].filter(Boolean).join(', '), [m.tensao !== '' && m.tensao != null && m.tensao + 'V', m.corrente !== '' && m.corrente != null && m.corrente + 'A', m.pressao !== '' && m.pressao != null && m.pressao + 'psi'].filter(Boolean).join(' '), r.nc || 0, r.assinado ? 'Sim' : 'Não', r.validado ? fmtD(r.validado.em) : '—']; }), { size: 6.2, h: 4.6, auto: true }) : paragrafo(st, 'Nenhum registro no período.');
     secao(st, '8. Análises da qualidade do ar'); S.pmocAr.length ? tabela(st, [{ t: 'Coleta', w: 18 }, { t: 'Laboratório', w: 40 }, { t: 'Laudo', w: 24 }, { t: 'Ambientes', w: 50 }, { t: 'Conclusão', w: 20 }, { t: 'Fora da referência', w: 38 }],
       [...S.pmocAr].sort((a, b) => String(a.data).localeCompare(String(b.data))).map(a => [fmtDay(String(a.data).slice(0, 10)), a.lab + (a.iso17025 === 'sim' ? ' (ISO 17025)' : ''), a.numero, a.ambientes, a.conclusao, checaAr(a).join('; ') || 'Nenhum']), { auto: true }) : paragrafo(st, 'Nenhuma análise registrada.');
-    const hist = regs.flatMap(r => (r.historico || []).map(h => [r.os, fmtDH(h.em), h.acao, h.por, h.motivo]));
+    const hist = regs.flatMap(r => (r.historico || []).map(h => [r.os, fmtDH(h.em), h.acao, nomeDe(h.por), h.motivo]));
     secao(st, `9. Trilha de auditoria – correções e cancelamentos (${hist.length})`); hist.length ? tabela(st, [{ t: 'OS', w: 22 }, { t: 'Data', w: 30 }, { t: 'Ação', w: 24 }, { t: 'Por', w: 44 }, { t: 'Motivo', w: 70 }], hist, { auto: true }) : paragrafo(st, 'Nenhuma correção ou cancelamento registrado.');
     assinaturasFinais(st);
     numerarPaginas(D, 'Dossiê de auditoria PMOC – ' + (P.contratante || 'DOME'));
@@ -2896,7 +2904,7 @@ function dlgFichaEquip(id) {
         <div class="ficha-qr">${typeof QR !== 'undefined' ? QR.svg(url) : ''}<span class="small muted">QR deste aparelho</span>
           <button class="btn sm" data-act="pmoc-etiqueta" data-id="${esc(id)}">Etiqueta em PDF</button><button class="btn sm" data-act="copiar" data-v="${esc(url)}">Copiar link</button></div></div>
       <h3>Situação</h3>${blocoSituacao(e, sit)}
-      ${(e.historico || []).length ? `<details><summary class="small"><b>Alterações no cadastro (${e.historico.length})</b></summary><ul class="small">${e.historico.slice().reverse().map(h => `<li>${fmtDH(h.em)} – ${esc(h.por)}: ${esc((h.campos || []).join(', '))}</li>`).join('')}</ul></details>` : ''}
+      ${(e.historico || []).length ? `<details><summary class="small"><b>Alterações no cadastro (${e.historico.length})</b></summary><ul class="small">${e.historico.slice().reverse().map(h => `<li>${fmtDH(h.em)} – ${esc(nomeDe(h.por))}: ${esc((h.campos || []).join(', '))}</li>`).join('')}</ul></details>` : ''}
       <h3>Manutenções realizadas</h3>${blocoHistorico(regs, true)}
     </div><footer>${bt.join('')}</footer>`, 'nofocus');
 }
