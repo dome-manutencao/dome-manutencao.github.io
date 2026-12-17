@@ -1021,7 +1021,7 @@ function viewEquipe() {
       <div class="acts"><button class="btn primary" data-act="membro-novo">Adicionar colaborador</button></div></div>
     <div class="grid g2">${grupos.map(f => { const ms = S.equipe.filter(m => m.funcao === f); return `<section class="card"><header><h3>${esc(f)}</h3><span class="tag num">${ms.length}</span></header><div class="body stack">
       ${ms.length ? ms.map(m => { const n = rm.filter(s => (s.executores || []).includes(m.id)).length; const and = S.servicos.filter(s => s.status === 'andamento' && (s.executores || []).includes(m.id)).length;
-        return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${esc(m.nome)}</b>${m.ativo === false ? ' <span class="tag">Inativo</span>' : ''}${m.exemplo ? ' <span class="tag">Exemplo</span>' : ''}<br><span class="muted small">${n} ${n === 1 ? 'serviço' : 'serviços'} no mês${and ? ' · ' + and + ' em andamento' : ''}</span></div>
+        return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${esc(m.nome)}</b>${m.pmocRT ? ' <span class="pill realizado">Resp. técnico PMOC</span>' : ''}${m.ativo === false ? ' <span class="tag">Inativo</span>' : ''}${m.exemplo ? ' <span class="tag">Exemplo</span>' : ''}<br><span class="muted small">${n} ${n === 1 ? 'serviço' : 'serviços'} no mês${and ? ' · ' + and + ' em andamento' : ''}</span></div>
           <button class="btn sm" data-act="membro-editar" data-id="${esc(m.id)}">Editar</button></div>`; }).join('') : '<p class="muted small">Ninguém cadastrado nesta função.</p>'}
     </div></section>`; }).join('')}</div>`;
 }
@@ -1621,12 +1621,13 @@ function dlgMembro(id) {
     <form class="body form" data-submit="membro" data-id="${esc(id || '')}">
       <div class="field"><label for="mb-nome">Nome *</label><input type="text" id="mb-nome" name="nome" required value="${esc(m ? m.nome : '')}"></div>
       <div class="field"><label for="mb-funcao">Função *</label><select id="mb-funcao" name="funcao" required>${optFuncoes(m ? m.funcao : '')}${m && !(S.config.funcoes || []).includes(m.funcao) ? `<option selected>${esc(m.funcao)}</option>` : ''}</select></div>
+      <label class="check"><input type="checkbox" name="pmocRT" value="1"${m && m.pmocRT ? ' checked' : ''}> <span><b>Responsável técnico do PMOC</b><br><span class="small muted">Assina o PMOC como responsável técnico, registra a qualidade do ar e acompanha documentos, cronograma e auditoria.</span></span></label>
       ${m ? `<div class="field"><label for="mb-ativo">Situação</label><select id="mb-ativo" name="ativo"><option value="1"${m.ativo !== false ? ' selected' : ''}>Ativo</option><option value="0"${m.ativo === false ? ' selected' : ''}>Inativo (não aparece para novos serviços)</option></select></div>` : ''}
       <footer style="padding:0;border:0">${m ? `<button type="button" class="btn danger" data-act="membro-excluir" data-id="${esc(id)}" style="margin-right:auto">Excluir</button>` : ''}<button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
     </form>`, 'sm');
 }
 async function submitMembro(form) {
-  const v = fv(form), id = form.dataset.id; const d = { nome: v.nome.trim(), funcao: v.funcao, ativo: v.ativo !== '0' };
+  const v = fv(form), id = form.dataset.id; const d = { nome: v.nome.trim(), funcao: v.funcao, ativo: v.ativo !== '0', pmocRT: v.pmocRT === '1' };
   if (await salvar(() => id ? col('equipe').doc(id).update(d) : col('equipe').doc().set(d), 'Colaborador salvo.')) closeModal();
 }
 
@@ -1855,6 +1856,8 @@ const emPlano = e => e.situacao !== 'Inativo' && e.plano !== false;
 const pmocGestor = () => S.modo === 'gestor';
 const pmocEquipe = () => S.modo === 'equipe' && S.sessao && S.sessao.funcao === (S.pmoc.funcaoAr || 'Ar-Condicionado');
 const pmocPodeRegistrar = () => pmocEquipe();
+/* responsável técnico / dono da contratada (marcado em Equipe): assina o PMOC, registra a qualidade do ar e acompanha documentos e auditoria */
+const pmocRT = () => S.modo === 'equipe' && !!(membro(S.membro) || {}).pmocRT;
 const eqPor = id => S.pmocEquip.find(e => e.id === id);
 const areasPmoc = () => [...new Set(S.pmocEquip.map(e => e.area).filter(Boolean))];
 const atividades = () => (S.pmoc.atividades && S.pmoc.atividades.length ? S.pmoc.atividades : []);
@@ -1868,7 +1871,7 @@ const addMesesData = (iso, n) => { const d = new Date(iso); d.setMonth(d.getMont
 /* navegação: a equipe do ar ganha o menu do PMOC */
 function navAtual() {
   const base = NAV[S.modo] || [];
-  if (S.modo === 'equipe' && pmocEquipe()) return [['pmoc', 'PMOC do mês', 'snow'], ...base];
+  if (S.modo === 'equipe' && (pmocEquipe() || pmocRT())) return [['pmoc', pmocRT() ? 'PMOC' : 'PMOC do mês', 'snow'], ...base];
   return base;
 }
 NAV.gestor.splice(NAV.gestor.findIndex(n => n[0] === 'preventivas') + 1, 0, ['pmoc', 'PMOC (Ar)', 'snow']);
@@ -1920,7 +1923,7 @@ function limpezaAnual(e) {
 function ultimaAnaliseAr() { return [...S.pmocAr].sort((a, b) => String(b.data).localeCompare(String(a.data)))[0] || null; }
 /* assinatura digital do PMOC (Responsável DOME + Responsável técnico) – vale para a versão assinada */
 function assinPlanoValidas() {
-  const a = S.pmoc.assinPlano || {}, v = S.pmoc.pmocVersao || '', ok = x => x && x.img && (x.versao || '') === v ? x : null;
+  const a = { ...(S.pmoc.assinPlano || {}), ...(S.pmocAssin || {}) }, v = S.pmoc.pmocVersao || '', ok = x => x && x.img && (x.versao || '') === v ? x : null;
   return { dome: ok(a.dome), rt: ok(a.rt) };
 }
 function pmocAssinadoDigital() { const a = assinPlanoValidas(); return !!(a.dome && a.rt); }
@@ -2105,32 +2108,32 @@ function pmocAr() {
   const l = [...S.pmocAr].sort((a, b) => String(b.data).localeCompare(String(a.data))), R = { ...PMOC_DEF.refAr, ...(S.pmoc.refAr || {}) }, ua = l[0];
   return `<div class="grid g2" style="align-items:start">
     <section class="card pad"><h3>Situação</h3><p style="margin-top:6px">${ua ? `Última análise em <b>${fmtDay(String(ua.data).slice(0, 10))}</b> (${esc(ua.conclusao || 'sem conclusão')}). Próxima até <b>${fmtD(addMesesData(ua.data, 6))}</b>.` : '<b>Nenhuma análise registrada.</b> A análise da qualidade do ar é semestral e feita por laboratório.'}</p>
-      ${pmocGestor() ? '<div style="margin-top:10px"><button class="btn primary" data-act="pmoc-ar-novo">Registrar análise do ar</button></div>' : ''}</section>
+      ${pmocGestor() || pmocRT() ? '<div style="margin-top:10px"><button class="btn primary" data-act="pmoc-ar-novo">Registrar análise do ar</button></div>' : ''}</section>
     <section class="card pad"><h3>Valores de referência usados</h3><p class="muted small" style="margin:4px 0 8px">ABNT NBR 17037 (substitui a RE ANVISA 09/2003 como referência). Confira com o laudo; os valores podem ser ajustados em Documentos e auditoria.</p>
       <ul class="small" style="margin:0;padding-left:18px;columns:2;column-gap:20px"><li>CO₂: até externo + ${R.co2Delta} ppm</li><li>PM10: até ${R.pm10} µg/m³</li><li>PM2,5: até ${R.pm25} µg/m³</li><li>Temperatura: ${R.tMin} a ${R.tMax} °C</li><li>Umidade: ${R.urMin} a ${R.urMax}%</li><li>Velocidade do ar: até ${R.vMax} m/s</li><li>Fungos: até ${R.fungos} ufc/m³</li><li>Relação I/E: até ${R.ie}</li></ul></section></div>
     <div class="card"><div class="tw">${l.length ? `<table><thead><tr><th>Data da coleta</th><th>Laboratório</th><th>Laudo</th><th>Ambientes</th><th>Conclusão</th><th>Fora da referência</th><th></th></tr></thead><tbody>
       ${l.map(a => { const f = checaAr(a); return `<tr><td class="num">${fmtDay(String(a.data).slice(0, 10))}</td><td>${esc(a.lab || '—')}${a.iso17025 === 'sim' ? ' <span class="tag">ISO 17025</span>' : ''}</td><td>${esc(a.numero || '—')}</td><td class="small"><span class="d">${esc(trunc(a.ambientes || '', 90))}</span></td>
         <td><span class="pill ${a.conclusao === 'Conforme' ? 'realizado' : 'atrasada'}">${esc(a.conclusao || '—')}</span></td><td class="small">${f.length ? `<span class="pill alta">${f.length}</span> ${esc(f[0])}${f.length > 1 ? '…' : ''}` : 'Nenhum'}</td>
-        <td style="white-space:nowrap">${a.laudo ? `<button class="btn sm" data-act="pmoc-arquivo" data-col="pmocAr" data-id="${esc(a.id)}">Laudo</button> ` : ''}${pmocGestor() ? `<button class="btn sm" data-act="pmoc-ar-editar" data-id="${esc(a.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}
+        <td style="white-space:nowrap">${a.laudo ? `<button class="btn sm" data-act="pmoc-arquivo" data-col="pmocAr" data-id="${esc(a.id)}">Laudo</button> ` : ''}${pmocGestor() || pmocRT() ? `<button class="btn sm" data-act="pmoc-ar-editar" data-id="${esc(a.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table>` : vazio('Nenhuma análise registrada', 'Registre aqui cada laudo semestral do laboratório.')}</div></div>`;
 }
 function cardAssinPlano() {
-  const P = S.pmoc, A = assinPlanoValidas(), g = pmocGestor(), ambas = A.dome && A.rt;
+  const P = S.pmoc, A = assinPlanoValidas(), g = pmocGestor(), ambas = A.dome && A.rt, pode = k => g || (k === 'rt' && pmocRT());
   const slot = (k, cargo, nome, extra) => { const a = A[k];
     return `<div class="as-slot${a ? ' ok' : ''}"><span class="k">${cargo}</span>
       ${a ? `<img src="${a.img}" alt="Assinatura de ${esc(a.nome)}"><b>${esc(a.nome)}</b><span class="small muted">Assinado em ${fmtDH(a.em)}${extra ? ' · ' + esc(extra) : ''}</span>` : `<div class="as-vazio">Aguardando assinatura</div><b>${esc(nome || 'Nome não informado')}</b><span class="small muted">${esc(extra || '')}</span>`}
-      ${g ? `<button class="btn sm${a ? '' : ' primary'}" data-act="pmoc-assinar" data-k="${k}">${a ? 'Assinar de novo' : 'Assinar agora'}</button>` : ''}</div>`; };
+      ${pode(k) ? `<button class="btn sm${a ? '' : ' primary'}" data-act="pmoc-assinar" data-k="${k}">${a ? 'Assinar de novo' : 'Assinar agora'}</button>` : ''}</div>`; };
   return `<section class="card"><header><h3>Assinatura do PMOC</h3><span class="pill ${ambas ? 'realizado' : 'alta'}">${ambas ? 'Assinado' : (A.dome || A.rt ? '1 de 2 assinaturas' : 'Pendente')}</span></header>
     <div class="body stack"><p class="muted small" style="margin:0">Versão ${esc(P.pmocVersao || '—')}. As duas assinaturas digitais valem como “PMOC assinado pelo RT” na auditoria. Se a versão do PMOC mudar, é preciso assinar de novo.</p>
       <div class="as-grid">${slot('dome', 'Responsável DOME', P.responsavelDome, '')}${slot('rt', 'Responsável técnico', P.rtNome, [P.rtFormacao, P.rtRegistro].filter(Boolean).join(' · '))}</div>
       ${ambas ? '<div><button class="btn" data-act="pmoc-termo">Baixar PMOC assinado (PDF)</button></div>' : ''}</div></section>`;
 }
 function dlgAssinarPlano(k) {
-  if (!pmocGestor()) return; const P = S.pmoc, rt = k === 'rt';
+  if (!pmocGestor() && !(k === 'rt' && pmocRT())) return; const P = S.pmoc, rt = k === 'rt';
   const nome = rt ? P.rtNome : P.responsavelDome;
   openModal(`${mHead(rt ? 'Assinatura do responsável técnico' : 'Assinatura do Responsável DOME', 'PMOC versão ' + esc(P.pmocVersao || '—'))}
     <form class="body form" data-submit="pmoc-assinar" data-k="${k}">
-      ${rt ? '<p class="banner info">Entregue o celular ou o computador ao responsável técnico para ele assinar.</p>' : ''}
+      ${rt && !pmocRT() ? '<p class="banner info">Entregue o celular ou o computador ao responsável técnico para ele assinar.</p>' : ''}
       <div class="row"><div class="field"><label for="as-nome">Nome completo *</label><input type="text" id="as-nome" name="nome" required value="${esc(nome || '')}"></div>
         ${rt ? `<div class="field"><label for="as-reg">Registro profissional (CREA/CFT)</label><input type="text" id="as-reg" name="registro" value="${esc(P.rtRegistro || '')}"></div>` : ''}</div>
       <label class="check"><input type="checkbox" name="aceite" required> Li e ${rt ? 'aprovo, como responsável técnico,' : 'aceito, em nome da DOME,'} o PMOC versão ${esc(P.pmocVersao || '—')} e o seu cronograma.</label>
@@ -2140,13 +2143,11 @@ function dlgAssinarPlano(k) {
   PADS.plano = novoPad('plano', nome || 'Assinatura', null); $('#as-pad').appendChild(PADS.plano.box);
 }
 async function submitAssinarPlano(form) {
-  const v = fv(form), k = form.dataset.k, p = PADS.plano; if (!pmocGestor()) return;
+  const v = fv(form), k = form.dataset.k, p = PADS.plano; if (!pmocGestor() && !(k === 'rt' && pmocRT())) return;
   if (!p || !p.drawn) return toast('Assine no quadro antes de confirmar.');
   const a = { nome: v.nome.trim(), img: recortarAssinatura(p), em: new Date().toISOString(), por: quemSou(), versao: S.pmoc.pmocVersao || '' };
   if (k === 'rt' && v.registro) a.registro = v.registro.trim();
-  const patch = { assinPlano: { ...(S.pmoc.assinPlano || {}), [k]: a } };
-  if (k === 'rt' && !S.pmoc.rtNome) patch.rtNome = a.nome; if (k === 'dome' && !S.pmoc.responsavelDome) patch.responsavelDome = a.nome;
-  if (await salvar(() => salvarPmoc(patch), 'Assinatura registrada.')) { delete PADS.plano; closeModal(); }
+  if (await salvar(() => S.db.doc('pmocSig/plano').set({ ...(S.pmocAssin || {}), [k]: a }), 'Assinatura registrada.')) { delete PADS.plano; closeModal(); }
 }
 function pmocDocsView() {
   const P = S.pmoc, aud = auditoria(), l = [...S.pmocDocs].sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(b.validade || '').localeCompare(String(a.validade || '')));
@@ -2154,7 +2155,7 @@ function pmocDocsView() {
   return `<div class="grid g2" style="align-items:start">
     <section class="card"><header><h3>Prontidão para auditoria</h3><span class="pill ${aud.every(a => a.ok) ? 'realizado' : 'alta'}">${aud.filter(a => a.ok).length} de ${aud.length}</span></header><div class="body">
       <ul class="steps">${aud.map(a => `<li class="${a.ok ? 'done' : ''}"><span class="ck" aria-hidden="true">${a.ok ? '✓' : '!'}</span><span><b>${esc(a.titulo)}</b><br><span class="muted small">${esc(a.detalhe)}</span></span></li>`).join('')}</ul>
-      ${S.modo !== 'equipe' ? '<div style="margin-top:12px"><button class="btn primary" data-act="pmoc-pdf-dossie">Baixar dossiê de auditoria (PDF)</button></div>' : ''}</div></section>
+      ${S.modo !== 'equipe' || pmocRT() ? '<div style="margin-top:12px"><button class="btn primary" data-act="pmoc-pdf-dossie">Baixar dossiê de auditoria (PDF)</button></div>' : ''}</div></section>
     <section class="card"><header><h3>Dados do PMOC</h3>${pmocGestor() ? '<button class="btn sm" data-act="pmoc-config">Editar</button>' : ''}</header><div class="body"><div class="dl">
       ${linha('Contratante', P.contratante + (P.cnpjContratante ? ' – CNPJ ' + P.cnpjContratante : ''))}${linha('Endereço', P.endereco)}
       ${linha('Contratada (execução)', P.contratada + (P.cnpjContratada ? ' – CNPJ ' + P.cnpjContratada : ''))}${linha('Responsável técnico', [P.rtNome, P.rtFormacao].filter(Boolean).join(' – '))}
@@ -2171,14 +2172,15 @@ function pmocDocsView() {
 
 /* equipe do ar: tela do mês, aparelhos e registros */
 function viewPmocEquipe() {
-  const tab = ['mes', 'aparelhos', 'registros'].includes(S.f.pmocTabEq) ? S.f.pmocTabEq : 'mes';
+  const abas = [...(pmocEquipe() ? [['mes', 'Do mês'], ['aparelhos', 'Aparelhos'], ['registros', 'Registros']] : []), ...(pmocRT() ? [['painel', 'Visão geral'], ['cronograma', 'Cronograma'], ['ar', 'Qualidade do ar'], ['docs', 'Documentos e auditoria']] : [])];
+  const tab = abas.some(a => a[0] === S.f.pmocTabEq) ? S.f.pmocTabEq : abas[0][0];
   const corr = S.pmocReg.filter(r => r.correcao && r.status !== 'Cancelada');
   const seg = (k, l) => `<button aria-pressed="${tab === k}" data-act="pmoc-tab-eq" data-v="${k}">${l}</button>`;
-  return `<div class="head"><div><h1>PMOC – ${MESES_L[+mesAtual().slice(5) - 1]}</h1><p>Este mês: <b>${esc(LETRA_TIPO[pmocPrevisto(mesAtual())])}</b>. Toque no aparelho para abrir o checklist.</p></div>
-      <div class="acts"><button class="btn" data-act="pmoc-novo" data-tipo="Corretiva">Registrar corretiva</button></div></div>
+  return `<div class="head"><div><h1>PMOC – ${MESES_L[+mesAtual().slice(5) - 1]}</h1><p>${pmocRT() ? 'Acesso de responsável técnico. ' : ''}Este mês: <b>${esc(LETRA_TIPO[pmocPrevisto(mesAtual())])}</b>. Toque no aparelho para abrir o checklist.</p></div>
+      <div class="acts">${pmocEquipe() ? '<button class="btn" data-act="pmoc-novo" data-tipo="Corretiva">Registrar corretiva</button>' : ''}</div></div>
     ${corr.length ? `<section class="stack"><h2>Correções pedidas pela gestão <span class="tag num">${corr.length}</span></h2>${corr.map(r => `<button class="svc" style="--c:var(--bad)" data-act="pmoc-abrir" data-id="${esc(r.id)}"><span class="top"><span class="n">${esc(r.os || '')}</span><span class="pill atrasada">Corrigir</span></span><span class="d">${esc(r.equip)} · ${esc(r.setor || '')}</span><span class="m">${esc(r.correcao.motivo || '')}</span></button>`).join('')}</section>` : ''}
-    <div class="seg" role="group" aria-label="Seções">${seg('mes', 'Do mês')}${seg('aparelhos', 'Aparelhos')}${seg('registros', 'Registros')}</div>
-    ${tab === 'mes' ? pmocEquipeMes() : tab === 'aparelhos' ? pmocEquipeAparelhos() : pmocEquipeRegistros()}`;
+    <div class="seg" role="group" aria-label="Seções">${abas.map(a => seg(...a)).join('')}</div>
+    ${{ mes: pmocEquipeMes, aparelhos: pmocEquipeAparelhos, registros: pmocEquipeRegistros, painel: pmocPainel, cronograma: pmocCronograma, ar: pmocAr, docs: pmocDocsView }[tab]()}`;
 }
 function pmocEquipeMes() {
   const k = mesAtual(), p = pmocPrevisto(k), area = S.f.pmocArea, q = S.f.pmocBusca.trim().toLowerCase();
@@ -2542,6 +2544,7 @@ async function enviarArquivo(file) {
   const ref = col('fotos').doc(); await ref.set({ d: await blobToDataUrl(file) }); return { k: 'd', id: ref.id, nome: file.name, tipo };
 }
 async function submitAr(form) {
+  if (!pmocGestor() && !pmocRT()) return;
   const v = fv(form), id = form.dataset.id, ant = id ? S.pmocAr.find(x => x.id === id) : null;
   if (!PEND.laudo && !(ant && ant.laudo)) return toast('Anexe o laudo do laboratório.');
   if (v.conclusao === 'Não conforme' && !v.acoes.trim()) return toast('Descreva as ações corretivas.');
@@ -2677,6 +2680,7 @@ Object.assign(SUBMIT, {
 function pmocInit() {
   const lista = (nome, key) => col(nome).onSnapshot(sn => { S[key] = sn.docs.map(d => ({ ...d.data(), id: d.id })); if (S.ready) dataRender(); }, e => console.warn(nome, e));
   lista('pmocEquip', 'pmocEquip'); lista('pmocReg', 'pmocReg'); lista('pmocAr', 'pmocAr'); lista('pmocDocs', 'pmocDocs');
+  S.db.doc('pmocSig/plano').onSnapshot(sn => { S.pmocAssin = sn.exists ? sn.data() : {}; if (S.ready) dataRender(); }, e => console.warn('pmocSig', e));
   S.db.doc('pmoc/config').onSnapshot(sn => { S.pmocExists = sn.exists; S.pmoc = { ...PMOC_DEF, ...(sn.exists ? sn.data() : {}) }; if (S.ready) dataRender(); }, e => console.warn('pmoc', e));
 }
 
