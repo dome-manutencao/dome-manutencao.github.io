@@ -452,6 +452,39 @@ body.apresentar .page{max-width:none}
 .locais li.atual::before{background:var(--bar)}
 .locais .lc-de{text-decoration:none}
 
+/* Relatórios – quadro de mês e filtros */
+.rl-box{padding:16px 18px;display:grid;gap:14px}
+.rl-top{display:flex;align-items:center;gap:12px;min-width:0}
+.rl-lab{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rl-meses{display:flex;gap:10px;overflow-x:auto;padding:8px 8px 4px 2px;scrollbar-width:thin}
+.rl-mes{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;min-width:74px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);cursor:pointer;line-height:1.15}
+.rl-mes b{font-size:14px}.rl-mes small{font-size:11px;color:var(--muted)}
+.rl-mes i{position:absolute;top:-6px;right:-6px;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;background:var(--bar);color:#001e62;padding:0 5px}
+.rl-mes:hover{border-color:var(--bar)}
+.rl-mes[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.rl-mes[aria-pressed="true"] small{color:inherit;opacity:.8}
+.rl-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding-top:12px;border-top:1px solid var(--line)}
+.rl-f{display:grid;gap:4px;flex:1 1 150px;max-width:220px}
+.rl-f span{font-size:12px;font-weight:600;color:var(--muted)}
+.rl-busca{flex:2 1 200px;max-width:none}
+.rl-limpar{flex:none}
+.rl-resumo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin:14px 2px}
+.rl-resumo>div:not(.rl-acoes){display:flex;align-items:baseline;gap:6px}
+.rl-resumo .v{font-size:22px;font-weight:700}.rl-resumo .l{color:var(--muted);font-size:13px}
+.rl-acoes{margin-left:auto;display:flex;gap:8px}
+.rl-n{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--accent-soft);font-weight:700;white-space:nowrap}
+.rl-tab td{vertical-align:middle}
+/* assinatura digital do PMOC */
+.as-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.as-slot{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px;border:1px dashed var(--line);border-radius:12px}
+.as-slot.ok{border-style:solid;border-color:var(--bar);background:var(--accent-soft)}
+.as-slot .k{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.as-slot img{height:56px;max-width:100%;object-fit:contain;background:#fff;border-radius:6px;padding:2px 8px}
+.as-vazio{height:56px;display:grid;place-items:center;color:var(--muted);font-size:13px}
+.as-slot .btn{margin-top:6px}
+label.check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+label.check input{margin-top:3px;width:18px;height:18px;flex:none}
+
 </style>
 </head>
 <body>
@@ -912,32 +945,39 @@ function relFiltrados() {
 }
 function mesesRel() {
   const cont = {}; S.servicos.forEach(s => { if (s.status === 'realizado' && s.concluidoEm) { const k = monthKey(s.concluidoEm); cont[k] = (cont[k] || 0) + 1; } });
-  const ks = Object.keys(cont).sort().reverse().slice(0, 18); if (!ks.length) return '';
-  const nome = k => { const [y, m] = k.split('-'); const n = MESES[+m - 1]; return n[0].toUpperCase() + n.slice(1) + '/' + y.slice(2); };
-  return `<div class="card pad stack" style="gap:8px"><b>Escolha o mês</b><div class="chips" role="group" aria-label="Mês dos relatórios">
-    <button type="button" class="chip" aria-pressed="${!S.f.relMes}" data-act="rel-todos">Todos <small>${Object.values(cont).reduce((a, b) => a + b, 0)}</small></button>
-    ${ks.map(k => `<button type="button" class="chip" aria-pressed="${S.f.relMes === k}" data-act="rel-mes" data-k="${k}">${nome(k)} <small>${cont[k]}</small></button>`).join('')}</div></div>`;
+  const ks = Object.keys(cont).sort().reverse().slice(0, 12);
+  const nome = k => { const [y, m] = k.split('-'); const n = MESES[+m - 1]; return `<b>${n[0].toUpperCase() + n.slice(1)}</b><small>${y}</small>`; };
+  return `<div class="rl-meses" role="group" aria-label="Mês dos relatórios">
+    <button type="button" class="rl-mes" aria-pressed="${!S.f.relMes}" data-act="rel-todos"><b>Todos</b><small>${Object.values(cont).reduce((a, b) => a + b, 0)} serv.</small></button>
+    ${ks.map(k => `<button type="button" class="rl-mes" aria-pressed="${S.f.relMes === k}" data-act="rel-mes" data-k="${k}">${nome(k)}<i>${cont[k]}</i></button>`).join('')}</div>`;
 }
 function viewRelatorios() {
-  const l = relFiltrados(); const custo = l.reduce((a, s) => a + (Number(s.custo) || 0), 0);
-  return `<div class="head"><div><h1>Relatórios</h1><p>Cada serviço concluído gera o relatório no modelo da Dome: identificação, linha do tempo, materiais, fotos, pendências e assinaturas. O PDF do período vem com capa, resumo e índice para a auditoria.</p></div>
-      <div class="acts"><button class="btn" data-act="csv" ${l.length ? '' : 'disabled'}>Exportar planilha</button><button class="btn primary" data-act="pdf-lote" ${l.length ? '' : 'disabled'}>${S.f.relMes ? 'Baixar todos os relatórios de ' + esc(monthLabel(S.f.relMes)) + ' (PDF)' : 'Baixar PDF do período'}</button></div></div>
-    ${mesesRel()}
-    <div class="filters">
-      <input type="month" id="r-mes" value="${esc(S.f.relMes)}" data-f="relMes" aria-label="Mês">
-      <select id="r-funcao" data-f="relFuncao" aria-label="Função"><option value="">Todas as funções</option>${optFuncoes(S.f.relFuncao)}</select>
-      <select id="r-pessoa" data-f="relPessoa" aria-label="Colaborador"><option value="">Toda a equipe</option>${optMembros(S.f.relPessoa)}</select>
-      <select id="r-cliente" data-f="relCliente" aria-label="Cliente"><option value="">Todos os clientes</option>${listaClientes().map(c => `<option${c === S.f.relCliente ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <input type="search" id="r-busca" placeholder="Buscar…" value="${esc(S.f.busca)}" data-f="busca" aria-label="Buscar">
-      ${S.f.relMes ? '<button class="btn sm" data-act="rel-todos">Ver todos os meses</button>' : ''}
+  const l = relFiltrados(), custo = l.reduce((a, s) => a + (Number(s.custo) || 0), 0), pend = l.filter(s => s.pend).length;
+  const ativos = [S.f.relFuncao, S.f.relPessoa, S.f.relCliente, S.f.busca.trim()].filter(Boolean).length;
+  const per = S.f.relMes ? monthLabel(S.f.relMes) : 'todos os meses';
+  return `<div class="head"><div><h1>Relatórios</h1><p>Escolha o mês e baixe os relatórios dos serviços concluídos no modelo da Dome.</p></div></div>
+    <section class="card rl-box">
+      <div class="rl-top"><span class="rl-lab">Mês</span>${mesesRel()}</div>
+      <div class="rl-filtros">
+        <label class="rl-f"><span>Função</span><select id="r-funcao" data-f="relFuncao"><option value="">Todas</option>${optFuncoes(S.f.relFuncao)}</select></label>
+        <label class="rl-f"><span>Colaborador</span><select id="r-pessoa" data-f="relPessoa"><option value="">Toda a equipe</option>${optMembros(S.f.relPessoa)}</select></label>
+        <label class="rl-f"><span>Cliente</span><select id="r-cliente" data-f="relCliente"><option value="">Todos</option>${listaClientes().map(c => `<option${c === S.f.relCliente ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="rl-f rl-busca"><span>Buscar</span><input type="search" id="r-busca" placeholder="Serviço, local, nº…" value="${esc(S.f.busca)}" data-f="busca"></label>
+        ${ativos ? `<button class="btn sm rl-limpar" data-act="rel-limpar">Limpar filtros (${ativos})</button>` : ''}
+      </div>
+    </section>
+    <div class="rl-resumo">
+      <div><span class="v num">${l.length}</span><span class="l">${l.length === 1 ? 'serviço concluído' : 'serviços concluídos'}</span></div>
+      <div><span class="v num">${brl(custo)}</span><span class="l">em materiais</span></div>
+      <div><span class="v num" style="color:${pend ? 'var(--warn)' : 'inherit'}">${pend}</span><span class="l">com pendência</span></div>
+      <div class="rl-acoes"><button class="btn" data-act="csv" ${l.length ? '' : 'disabled'}>Planilha</button><button class="btn primary" data-act="pdf-lote" ${l.length ? '' : 'disabled'}>Baixar PDF · ${esc(per)}</button></div>
     </div>
-    <p class="muted"><b class="num">${l.length}</b> ${l.length === 1 ? 'serviço' : 'serviços'}${S.f.relMes ? ' em ' + esc(monthLabel(S.f.relMes)) : ''} · materiais: <b class="num">${brl(custo)}</b></p>
-    <div class="card"><div class="tw">${l.length ? `<table><thead><tr><th>Nº</th><th>Início</th><th>Término</th><th>Serviço</th><th>Local</th><th>Quem executou</th><th class="r">Materiais</th><th></th></tr></thead><tbody>
-      ${l.map(s => `<tr><td class="num"><b>${esc(s.numero || '—')}</b></td><td class="num">${fmtD(s.iniciadoEm)}</td><td class="num">${fmtD(s.concluidoEm)}</td>
-        <td><span class="d">${esc(trunc(s.atividade || s.descricao, 120))}${s.pend ? ' <span class="pill alta">Com pendência</span>' : ''}${s.exemplo ? ' <span class="tag">Exemplo</span>' : ''}</span></td>
-        <td>${esc(s.local || '—')}</td><td>${esc((s.executores || []).map(i => nomeExec(s, i)).join(', ') || '—')}</td><td class="r">${s.custo ? brl(s.custo) : '—'}</td>
-        <td style="white-space:nowrap"><button class="btn sm" data-act="abrir" data-id="${esc(s.id)}">Abrir</button> <button class="btn sm" data-act="pdf" data-id="${esc(s.id)}">PDF</button></td></tr>`).join('')}
-      </tbody></table>` : vazio('Nenhum serviço concluído neste filtro', 'Troque o mês ou limpe os filtros.')}</div></div>`;
+    <div class="card"><div class="tw">${l.length ? `<table class="rl-tab"><thead><tr><th>Nº</th><th>Concluído</th><th>Serviço</th><th>Local</th><th>Executou</th><th class="r">Materiais</th><th></th></tr></thead><tbody>
+      ${l.map(s => `<tr><td class="num"><span class="rl-n">${esc(s.numero || '—')}</span></td><td class="num">${fmtD(s.concluidoEm)}</td>
+        <td><span class="d">${esc(trunc(s.atividade || s.descricao, 110))}</span>${s.pend ? ' <span class="pill alta">Pendência</span>' : ''}<div class="muted small">${esc(s.funcao || '')}</div></td>
+        <td>${esc(s.local || '—')}</td><td>${esc((s.executores || []).map(i => nomeExec(s, i)).join(', ') || '—')}</td><td class="r num">${s.custo ? brl(s.custo) : '—'}</td>
+        <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="abrir" data-id="${esc(s.id)}">Abrir</button> <button class="btn sm primary" data-act="pdf" data-id="${esc(s.id)}">PDF</button></td></tr>`).join('')}
+      </tbody></table>` : vazio('Nenhum serviço concluído neste filtro', 'Escolha outro mês ou limpe os filtros.')}</div></div>`;
 }
 
 /* ---------- Produtividade ---------- */
@@ -1734,6 +1774,7 @@ const ACT = {
   'mat-del': el => { const f = el.closest('form'); el.closest('.mat').remove(); atualizarTotalMat(f); },
   'sol-tab': el => { S.f.solTab = el.dataset.v; render(); },
   'rel-todos': () => { S.f.relMes = ''; render(); },
+  'rel-limpar': () => { S.f.relFuncao = S.f.relPessoa = S.f.relCliente = S.f.busca = ''; render(); },
   'rel-mes': el => { S.f.relMes = el.dataset.k; render(); },
   'membro-novo': () => dlgMembro(),
   'membro-editar': el => dlgMembro(el.dataset.id),
@@ -1877,7 +1918,14 @@ function limpezaAnual(e) {
   return { ult, vence: addMesesData(base, 12) };
 }
 function ultimaAnaliseAr() { return [...S.pmocAr].sort((a, b) => String(b.data).localeCompare(String(a.data)))[0] || null; }
+/* assinatura digital do PMOC (Responsável DOME + Responsável técnico) – vale para a versão assinada */
+function assinPlanoValidas() {
+  const a = S.pmoc.assinPlano || {}, v = S.pmoc.pmocVersao || '', ok = x => x && x.img && (x.versao || '') === v ? x : null;
+  return { dome: ok(a.dome), rt: ok(a.rt) };
+}
+function pmocAssinadoDigital() { const a = assinPlanoValidas(); return !!(a.dome && a.rt); }
 function docVigente(tipo) {
+  if (tipo === 'PMOC assinado pelo RT' && pmocAssinadoDigital()) return { st: 'ok', d: { digital: true } };
   const l = S.pmocDocs.filter(d => d.tipo === tipo).sort((a, b) => String(b.validade || '9999').localeCompare(String(a.validade || '9999')));
   const d = l[0]; if (!d) return { st: 'falta' };
   if (d.validade && d.validade < dayStr()) return { st: 'vencido', d };
@@ -2050,7 +2098,7 @@ function pmocEquipamentos() {
         return `<tr><td><b>${esc(e.id)}</b></td><td>${esc(e.area)}<br><span class="muted small">${esc(e.setor || '')}</span>${(e.locais || []).length ? ' <span class="tag" title="Antes: ' + esc(e.locais[e.locais.length - 1].de.area + ' – ' + e.locais[e.locais.length - 1].de.setor) + '">Remanejado</span>' : ''}</td><td>${e.tag && !/sem tag/i.test(e.tag) ? esc(e.tag) : '<span class="pill atrasada">Sem TAG</span>'}</td><td>${esc(e.tipo || '')}</td><td class="r">${e.btu ? fmtNum(e.btu, 0) : '—'}</td><td>${esc(e.marca || '—')}</td>
         <td>${emPlano(e) ? '<span class="pill realizado">No plano</span>' : `<span class="pill">${e.situacao === 'Inativo' ? 'Inativo' : 'Fora do plano'}</span>`}${falta.length ? ` <span class="pill alta" title="Falta: ${falta.join(', ')}">Incompleto</span>` : ''}</td>
         <td class="small">${ult(e)}</td><td class="small">${emPlano(e) ? `<span class="${la.vence < new Date().toISOString() ? 'pill atrasada' : ''}">${fmtD(la.vence)}</span>` : '—'}</td>
-        <td style="white-space:nowrap"><button class="btn sm" data-act="pmoc-eq-ficha" data-id="${esc(e.id)}">Ficha / QR</button>${pmocGestor() || pmocEquipe() ? ` <button class="btn sm" data-act="pmoc-eq-editar" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}
+        <td style="white-space:nowrap"><button class="btn sm" data-act="pmoc-eq-ficha" data-id="${esc(e.id)}">Ficha / QR</button>${pmocGestor() || pmocEquipe() ? ` <button class="btn sm" data-act="pmoc-eq-editar" data-id="${esc(e.id)}">Editar</button>` : ''}${pmocGestor() ? ` <button class="btn sm" data-act="pmoc-eq-remanejar" data-id="${esc(e.id)}" title="Mudar o aparelho de local">Remanejar</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div></div>`;
 }
 function pmocAr() {
@@ -2066,6 +2114,40 @@ function pmocAr() {
         <td style="white-space:nowrap">${a.laudo ? `<button class="btn sm" data-act="pmoc-arquivo" data-col="pmocAr" data-id="${esc(a.id)}">Laudo</button> ` : ''}${pmocGestor() ? `<button class="btn sm" data-act="pmoc-ar-editar" data-id="${esc(a.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table>` : vazio('Nenhuma análise registrada', 'Registre aqui cada laudo semestral do laboratório.')}</div></div>`;
 }
+function cardAssinPlano() {
+  const P = S.pmoc, A = assinPlanoValidas(), g = pmocGestor(), ambas = A.dome && A.rt;
+  const slot = (k, cargo, nome, extra) => { const a = A[k];
+    return `<div class="as-slot${a ? ' ok' : ''}"><span class="k">${cargo}</span>
+      ${a ? `<img src="${a.img}" alt="Assinatura de ${esc(a.nome)}"><b>${esc(a.nome)}</b><span class="small muted">Assinado em ${fmtDH(a.em)}${extra ? ' · ' + esc(extra) : ''}</span>` : `<div class="as-vazio">Aguardando assinatura</div><b>${esc(nome || 'Nome não informado')}</b><span class="small muted">${esc(extra || '')}</span>`}
+      ${g ? `<button class="btn sm${a ? '' : ' primary'}" data-act="pmoc-assinar" data-k="${k}">${a ? 'Assinar de novo' : 'Assinar agora'}</button>` : ''}</div>`; };
+  return `<section class="card"><header><h3>Assinatura do PMOC</h3><span class="pill ${ambas ? 'realizado' : 'alta'}">${ambas ? 'Assinado' : (A.dome || A.rt ? '1 de 2 assinaturas' : 'Pendente')}</span></header>
+    <div class="body stack"><p class="muted small" style="margin:0">Versão ${esc(P.pmocVersao || '—')}. As duas assinaturas digitais valem como “PMOC assinado pelo RT” na auditoria. Se a versão do PMOC mudar, é preciso assinar de novo.</p>
+      <div class="as-grid">${slot('dome', 'Responsável DOME', P.responsavelDome, '')}${slot('rt', 'Responsável técnico', P.rtNome, [P.rtFormacao, P.rtRegistro].filter(Boolean).join(' · '))}</div>
+      ${ambas ? '<div><button class="btn" data-act="pmoc-termo">Baixar PMOC assinado (PDF)</button></div>' : ''}</div></section>`;
+}
+function dlgAssinarPlano(k) {
+  if (!pmocGestor()) return; const P = S.pmoc, rt = k === 'rt';
+  const nome = rt ? P.rtNome : P.responsavelDome;
+  openModal(`${mHead(rt ? 'Assinatura do responsável técnico' : 'Assinatura do Responsável DOME', 'PMOC versão ' + esc(P.pmocVersao || '—'))}
+    <form class="body form" data-submit="pmoc-assinar" data-k="${k}">
+      ${rt ? '<p class="banner info">Entregue o celular ou o computador ao responsável técnico para ele assinar.</p>' : ''}
+      <div class="row"><div class="field"><label for="as-nome">Nome completo *</label><input type="text" id="as-nome" name="nome" required value="${esc(nome || '')}"></div>
+        ${rt ? `<div class="field"><label for="as-reg">Registro profissional (CREA/CFT)</label><input type="text" id="as-reg" name="registro" value="${esc(P.rtRegistro || '')}"></div>` : ''}</div>
+      <label class="check"><input type="checkbox" name="aceite" required> Li e ${rt ? 'aprovo, como responsável técnico,' : 'aceito, em nome da DOME,'} o PMOC versão ${esc(P.pmocVersao || '—')} e o seu cronograma.</label>
+      <div class="field"><span class="lab">Assinatura *</span><div id="as-pad"></div></div>
+      <footer style="padding:0;border:0"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Assinar</button></footer>
+    </form>`);
+  PADS.plano = novoPad('plano', nome || 'Assinatura', null); $('#as-pad').appendChild(PADS.plano.box);
+}
+async function submitAssinarPlano(form) {
+  const v = fv(form), k = form.dataset.k, p = PADS.plano; if (!pmocGestor()) return;
+  if (!p || !p.drawn) return toast('Assine no quadro antes de confirmar.');
+  const a = { nome: v.nome.trim(), img: recortarAssinatura(p), em: new Date().toISOString(), por: quemSou(), versao: S.pmoc.pmocVersao || '' };
+  if (k === 'rt' && v.registro) a.registro = v.registro.trim();
+  const patch = { assinPlano: { ...(S.pmoc.assinPlano || {}), [k]: a } };
+  if (k === 'rt' && !S.pmoc.rtNome) patch.rtNome = a.nome; if (k === 'dome' && !S.pmoc.responsavelDome) patch.responsavelDome = a.nome;
+  if (await salvar(() => salvarPmoc(patch), 'Assinatura registrada.')) { delete PADS.plano; closeModal(); }
+}
 function pmocDocsView() {
   const P = S.pmoc, aud = auditoria(), l = [...S.pmocDocs].sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(b.validade || '').localeCompare(String(a.validade || '')));
   const linha = (k, v) => `<div><span class="k">${k}</span><span>${esc(v || '—')}</span></div>`;
@@ -2078,6 +2160,7 @@ function pmocDocsView() {
       ${linha('Contratada (execução)', P.contratada + (P.cnpjContratada ? ' – CNPJ ' + P.cnpjContratada : ''))}${linha('Responsável técnico', [P.rtNome, P.rtFormacao].filter(Boolean).join(' – '))}
       ${linha('Registro profissional', P.rtRegistro)}${linha('ART / TRT', P.rtArt)}${linha('Versão do PMOC', P.pmocVersao)}${linha('Início do ciclo (mês da semestral)', P.inicioCiclo ? mkCurto(P.inicioCiclo) : '')}
       ${linha('Responsável DOME (valida os registros)', P.responsavelDome)}${linha('Função da equipe do ar', P.funcaoAr)}</div></div></section></div>
+    ${cardAssinPlano()}
     <section class="card"><header><h3>Documentos</h3>${pmocGestor() ? '<button class="btn sm primary" data-act="pmoc-doc-novo">Anexar documento</button>' : ''}</header>
       <div class="tw">${l.length ? `<table><thead><tr><th>Tipo</th><th>Descrição / nº</th><th>Emissão</th><th>Validade</th><th></th></tr></thead><tbody>
       ${l.map(d => { const v = d.validade ? (d.validade < dayStr() ? 'atrasada' : daysBetween(dayStr(), d.validade) <= 30 ? 'alta' : 'realizado') : '';
@@ -2377,7 +2460,7 @@ function dlgEquip(id) {
         <div class="field"><label for="eq-plano">Entra no cronograma</label><select id="eq-plano" name="plano"><option value="1"${e.plano !== false ? ' selected' : ''}>Sim</option><option value="0"${e.plano === false ? ' selected' : ''}>Não</option></select></div>
         <div class="field"><label for="eq-desde">No plano desde (mês)</label><input type="month" id="eq-desde" name="desde" value="${esc(e.desde || '')}"></div></div>` : ''}
       <div class="field"><label for="eq-obs">Observações</label><textarea id="eq-obs" name="obs" rows="2">${esc(e.obs || '')}</textarea></div>
-      <footer style="padding:0;border:0">${g && !novo ? `<button type="button" class="btn danger" data-act="pmoc-eq-excluir" data-id="${esc(id)}" style="margin-right:auto">Excluir equipamento</button>` : ''}<button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
+      <footer style="padding:0;border:0">${g && !novo ? `<button type="button" class="btn danger" data-act="pmoc-eq-excluir" data-id="${esc(id)}" style="margin-right:auto">Excluir equipamento</button>` : ''}${g && !novo ? `<button type="button" class="btn" data-act="pmoc-eq-remanejar" data-id="${esc(id)}">Remanejar</button>` : ''}<button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
     </form><datalist id="dl-areas">${areasPmoc().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`);
 }
 function dlgRemanejar(id) {
@@ -2561,6 +2644,8 @@ Object.assign(ACT, {
   'pmoc-eq-novo': () => dlgEquip(),
   'pmoc-eq-editar': el => dlgEquip(el.dataset.id),
   'pmoc-eq-excluir': el => excluirEquip(el.dataset.id),
+  'pmoc-assinar': el => dlgAssinarPlano(el.dataset.k),
+  'pmoc-termo': el => baixarTermoPmoc(el),
   'pmoc-eq-remanejar': el => dlgRemanejar(el.dataset.id),
   'pmoc-ar-novo': () => dlgAr(), 'pmoc-ar-editar': el => dlgAr(el.dataset.id),
   'pmoc-doc-novo': () => dlgDoc(), 'pmoc-doc-editar': el => dlgDoc(el.dataset.id),
@@ -2575,7 +2660,7 @@ Object.assign(ACT, {
   'pmoc-eq-csv': () => csvPmocEquip(),
 });
 Object.assign(SUBMIT, {
-  'pmoc-reg': submitPmocReg, 'pmoc-eq': submitEquip, 'pmoc-remanejar': submitRemanejar,
+  'pmoc-reg': submitPmocReg, 'pmoc-eq': submitEquip, 'pmoc-remanejar': submitRemanejar, 'pmoc-assinar': submitAssinarPlano,
   async 'pmoc-pedir-correcao'(form) {
     const r = S.pmocReg.find(x => x.id === form.dataset.id), mot = fv(form).motivo.trim(); if (!r || !mot) return;
     const em = new Date().toISOString(), hist = [...(r.historico || []), { em, por: quemSou(), acao: 'Correção pedida', motivo: mot, campos: r.validado ? ['validado'] : [] }];
@@ -2616,7 +2701,7 @@ async function novoPdf() {
   return { pdf, F: { reg: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) }, logo: await pdf.embedPng(dataUrlToBytes(LOGO_AZUL)) };
 }
 function folha(D, titulo, sub) {
-  const st = { y: 10 };
+  const st = { y: 10, D };
   st.nova = () => { st.page = D.pdf.addPage([595.28, 841.89]); st.c = pdfCtx(st.page, D.F); st.y = 10;
     st.c.marca(D.logo, 10, 10, 42, 15, 1.8); st.c.cell(titulo, 52, 10, 106, 15, { bold: true, size: 12.5 }); st.c.cell(sub || '', 158, 10, 42, 15, { size: 7.5 }); st.y = 28; };
   st.precisa = h => { if (st.y + h > 284) st.nova(); };
@@ -2698,8 +2783,31 @@ function resumoAreas(st, k) {
       (() => { const m = statsMes(k), c = statsCiclo(), eqs = S.pmocEquip.filter(emPlano); return ['TOTAL', eqs.length, fmtNum(eqs.reduce((s, e) => s + tr(e.btu), 0), 2), m.prev, m.ok, `${pct(c.pct)} (${c.ok}/${c.prev})`]; })()]);
 }
 function blocoAuditoria(st) { tabela(st, [{ t: 'Item verificado', w: 80 }, { t: 'Situação', w: 20, a: 'c' }, { t: 'Detalhe', w: 90 }], auditoria().map(a => [a.titulo, a.ok ? 'OK' : 'PENDENTE', a.detalhe]), { auto: true }); }
-function assinaturasFinais(st) {
-  st.precisa(26); st.y += 6; [[10, S.pmoc.responsavelDome || 'Responsável DOME', 'Responsável DOME'], [110, S.pmoc.rtNome || 'Responsável técnico', 'Responsável técnico – ' + (S.pmoc.rtRegistro || '')]].forEach(([x, n, l]) => { st.c.line(x + 5, st.y + 12, x + 85, st.y + 12); st.c.text(n, x, st.y + 12.5, 90, 4, { bold: true, size: 8 }); st.c.text(l, x, st.y + 16.5, 90, 4, { size: 7 }); }); st.y += 22;
+async function assinaturasFinais(st) {
+  st.precisa(34); st.y += 6; const A = assinPlanoValidas();
+  for (const [x, k, n, l] of [[10, 'dome', S.pmoc.responsavelDome || 'Responsável DOME', 'Responsável DOME'], [110, 'rt', S.pmoc.rtNome || 'Responsável técnico', 'Responsável técnico' + (S.pmoc.rtRegistro ? ' – ' + S.pmoc.rtRegistro : '')]]) {
+    const a = A[k], im = a && a.img ? await st.D.pdf.embedPng(dataUrlToBytes(a.img)).catch(() => null) : null;
+    if (im) st.c.img(im, x + 5, st.y, 80, 14, 0);
+    st.c.line(x + 5, st.y + 15, x + 85, st.y + 15); st.c.text(a ? a.nome : n, x, st.y + 15.5, 90, 4, { bold: true, size: 8 }); st.c.text(l, x, st.y + 19.5, 90, 4, { size: 7 });
+    if (a) st.c.text('Assinado digitalmente em ' + fmtDH(a.em), x, st.y + 23, 90, 4, { size: 6.2 });
+  }
+  st.y += 30;
+}
+async function baixarTermoPmoc(el) {
+  if (!pdfOk()) return;
+  await comBotao(el, 'Gerando PDF…', async () => {
+    const D = await novoPdf(), P = S.pmoc; _fontes = D.F;
+    const st = folha(D, 'PMOC – TERMO DE APROVAÇÃO', 'Versão ' + (P.pmocVersao || '—') + '\nLei 13.589/2018');
+    identificacao(st);
+    secao(st, 'Declaração');
+    paragrafo(st, `Declaramos que o Plano de Manutenção, Operação e Controle (PMOC) dos sistemas de climatização${P.contratante ? ' de ' + P.contratante : ''}, versão ${P.pmocVersao || '—'}, foi elaborado e aprovado pelo responsável técnico${P.rtNome ? ' ' + P.rtNome : ''}${P.rtRegistro ? ' (' + P.rtRegistro + ')' : ''}${P.rtArt ? ', ART/TRT ' + P.rtArt : ''}, e aceito pela DOME. O plano abrange ${S.pmocEquip.filter(emPlano).length} equipamento(s) em ${areasPmoc().length} área(s), com as rotinas mensal, trimestral, semestral e a limpeza geral anual previstas no cronograma do sistema.`);
+    secao(st, 'Equipamentos por área');
+    tabela(st, [{ t: 'Área', w: 120 }, { t: 'Equipamentos no plano', w: 70, a: 'c' }], areasPmoc().map(a => [a, String(S.pmocEquip.filter(e => e.area === a && emPlano(e)).length)]), { auto: true });
+    secao(st, 'Assinaturas');
+    await assinaturasFinais(st);
+    numerarPaginas(D, 'PMOC – Termo de aprovação');
+    await baixar(`PMOC-Termo-assinado-${dayStr()}.pdf`, new Blob([await D.pdf.save()], { type: 'application/pdf' }));
+  });
 }
 async function baixarRelatorioPmoc(el) {
   if (!pdfOk()) return;
@@ -2720,7 +2828,7 @@ async function baixarRelatorioPmoc(el) {
     const nc = ncAbertas(); secao(st, `Não conformidades em aberto (${nc.length})`);
     nc.length ? tabela(st, [{ t: 'OS PMOC', w: 24 }, { t: 'Data', w: 18 }, { t: 'Equip.', w: 16 }, { t: 'Não conformidade', w: 100 }, { t: 'Serviço', w: 32 }], nc.map(x => [x.r.os, fmtD(x.r.data), x.r.equip, (x.r.checklist || []).filter(c => c.r === 'NC' && !c.fix).map(c => c.n + '. ' + c.obs).join('; '), x.s ? 'Nº ' + x.s.numero + ' – ' + STATUS[x.s.status][0] : '—']), { auto: true }) : paragrafo(st, 'Nenhuma não conformidade em aberto.');
     secao(st, 'Prontidão para auditoria'); blocoAuditoria(st);
-    assinaturasFinais(st);
+    await assinaturasFinais(st);
     numerarPaginas(D, 'Relatório mensal PMOC ' + mkCurto(k));
     D.pdf.setTitle('Relatório mensal PMOC ' + monthLabel(k));
     await baixar(`Relatorio-PMOC-${k}.pdf`, new Blob([await D.pdf.save()], { type: 'application/pdf' }));
@@ -2753,7 +2861,7 @@ async function baixarDossiePmoc(el) {
       [...S.pmocAr].sort((a, b) => String(a.data).localeCompare(String(b.data))).map(a => [fmtDay(String(a.data).slice(0, 10)), a.lab + (a.iso17025 === 'sim' ? ' (ISO 17025)' : ''), a.numero, a.ambientes, a.conclusao, checaAr(a).join('; ') || 'Nenhum']), { auto: true }) : paragrafo(st, 'Nenhuma análise registrada.');
     const hist = regs.flatMap(r => (r.historico || []).map(h => [r.os, fmtDH(h.em), h.acao, nomeDe(h.por), h.motivo]));
     secao(st, `9. Trilha de auditoria – correções e cancelamentos (${hist.length})`); hist.length ? tabela(st, [{ t: 'OS', w: 22 }, { t: 'Data', w: 30 }, { t: 'Ação', w: 24 }, { t: 'Por', w: 44 }, { t: 'Motivo', w: 70 }], hist, { auto: true }) : paragrafo(st, 'Nenhuma correção ou cancelamento registrado.');
-    assinaturasFinais(st);
+    await assinaturasFinais(st);
     numerarPaginas(D, 'Dossiê de auditoria PMOC – ' + (P.contratante || 'DOME'));
     D.pdf.setTitle('Dossiê de auditoria PMOC');
     await baixar(`Dossie-Auditoria-PMOC-${dayStr()}.pdf`, new Blob([await D.pdf.save()], { type: 'application/pdf' }));
