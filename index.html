@@ -445,6 +445,13 @@ body.apresentar .page{max-width:none}
 .vz-sq{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 @media (max-width:900px){.vz-hero2,.vz-grid2{grid-template-columns:1fr}.vz-kpis{grid-template-columns:1fr 1fr}}
 
+/* histórico de locais do equipamento (remanejamento) */
+.locais{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid var(--gray,#bbbcbc);display:grid;gap:8px}
+.locais li{position:relative;display:flex;flex-direction:column}
+.locais li::before{content:'';position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--gray,#bbbcbc)}
+.locais li.atual::before{background:var(--bar)}
+.locais .lc-de{text-decoration:none}
+
 </style>
 </head>
 <body>
@@ -676,6 +683,7 @@ function nomeDe(x) {
   const e = v.toLowerCase(), cfg = (S.config && S.config.nomes) || {};
   return cfg[e] || NOMES_PESSOAS[e] || e.split('@')[0].split(/[._-]+/).filter(Boolean).map(p => p[0].toUpperCase() + p.slice(1)).join(' ');
 }
+function hojeISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function confirmar(titulo, texto, ok = 'Confirmar', perigo = false) {
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'overlay'; o.style.zIndex = 70;
@@ -902,10 +910,19 @@ function relFiltrados() {
     && (!q || [s.numero, s.descricao, s.atividade, s.local].some(v => String(v || '').toLowerCase().includes(q))))
     .sort((a, b) => String(b.concluidoEm).localeCompare(String(a.concluidoEm)));
 }
+function mesesRel() {
+  const cont = {}; S.servicos.forEach(s => { if (s.status === 'realizado' && s.concluidoEm) { const k = monthKey(s.concluidoEm); cont[k] = (cont[k] || 0) + 1; } });
+  const ks = Object.keys(cont).sort().reverse().slice(0, 18); if (!ks.length) return '';
+  const nome = k => { const [y, m] = k.split('-'); const n = MESES[+m - 1]; return n[0].toUpperCase() + n.slice(1) + '/' + y.slice(2); };
+  return `<div class="card pad stack" style="gap:8px"><b>Escolha o mês</b><div class="chips" role="group" aria-label="Mês dos relatórios">
+    <button type="button" class="chip" aria-pressed="${!S.f.relMes}" data-act="rel-todos">Todos <small>${Object.values(cont).reduce((a, b) => a + b, 0)}</small></button>
+    ${ks.map(k => `<button type="button" class="chip" aria-pressed="${S.f.relMes === k}" data-act="rel-mes" data-k="${k}">${nome(k)} <small>${cont[k]}</small></button>`).join('')}</div></div>`;
+}
 function viewRelatorios() {
   const l = relFiltrados(); const custo = l.reduce((a, s) => a + (Number(s.custo) || 0), 0);
   return `<div class="head"><div><h1>Relatórios</h1><p>Cada serviço concluído gera o relatório no modelo da Dome: identificação, linha do tempo, materiais, fotos, pendências e assinaturas. O PDF do período vem com capa, resumo e índice para a auditoria.</p></div>
-      <div class="acts"><button class="btn" data-act="csv" ${l.length ? '' : 'disabled'}>Exportar planilha</button><button class="btn primary" data-act="pdf-lote" ${l.length ? '' : 'disabled'}>Baixar PDF do período</button></div></div>
+      <div class="acts"><button class="btn" data-act="csv" ${l.length ? '' : 'disabled'}>Exportar planilha</button><button class="btn primary" data-act="pdf-lote" ${l.length ? '' : 'disabled'}>${S.f.relMes ? 'Baixar todos os relatórios de ' + esc(monthLabel(S.f.relMes)) + ' (PDF)' : 'Baixar PDF do período'}</button></div></div>
+    ${mesesRel()}
     <div class="filters">
       <input type="month" id="r-mes" value="${esc(S.f.relMes)}" data-f="relMes" aria-label="Mês">
       <select id="r-funcao" data-f="relFuncao" aria-label="Função"><option value="">Todas as funções</option>${optFuncoes(S.f.relFuncao)}</select>
@@ -1717,6 +1734,7 @@ const ACT = {
   'mat-del': el => { const f = el.closest('form'); el.closest('.mat').remove(); atualizarTotalMat(f); },
   'sol-tab': el => { S.f.solTab = el.dataset.v; render(); },
   'rel-todos': () => { S.f.relMes = ''; render(); },
+  'rel-mes': el => { S.f.relMes = el.dataset.k; render(); },
   'membro-novo': () => dlgMembro(),
   'membro-editar': el => dlgMembro(el.dataset.id),
   async 'membro-excluir'(el) { const m = membro(el.dataset.id); if (m && await confirmar('Excluir colaborador', `${m.nome} sai da lista. Os serviços que ele já fez continuam nos relatórios.`, 'Excluir', true) && await salvar(() => col('equipe').doc(m.id).delete(), 'Colaborador excluído.')) closeModal(); },
@@ -2029,7 +2047,7 @@ function pmocEquipamentos() {
       <button class="btn sm" data-act="pmoc-etiquetas">Etiquetas QR (PDF)</button><button class="btn sm" data-act="pmoc-eq-csv">Exportar planilha</button>${pmocGestor() ? '<button class="btn sm primary" data-act="pmoc-eq-novo">Adicionar equipamento</button>' : ''}</div>
     <div class="card"><div class="tw"><table><thead><tr><th>ID</th><th>Área / Setor</th><th>TAG</th><th>Tipo</th><th class="r">BTU/h</th><th>Marca</th><th>Situação</th><th>Última preventiva</th><th>Limpeza anual até</th><th></th></tr></thead><tbody>
       ${l.map(e => { const falta = eqFaltando(e); const la = limpezaAnual(e);
-        return `<tr><td><b>${esc(e.id)}</b></td><td>${esc(e.area)}<br><span class="muted small">${esc(e.setor || '')}</span></td><td>${e.tag && !/sem tag/i.test(e.tag) ? esc(e.tag) : '<span class="pill atrasada">Sem TAG</span>'}</td><td>${esc(e.tipo || '')}</td><td class="r">${e.btu ? fmtNum(e.btu, 0) : '—'}</td><td>${esc(e.marca || '—')}</td>
+        return `<tr><td><b>${esc(e.id)}</b></td><td>${esc(e.area)}<br><span class="muted small">${esc(e.setor || '')}</span>${(e.locais || []).length ? ' <span class="tag" title="Antes: ' + esc(e.locais[e.locais.length - 1].de.area + ' – ' + e.locais[e.locais.length - 1].de.setor) + '">Remanejado</span>' : ''}</td><td>${e.tag && !/sem tag/i.test(e.tag) ? esc(e.tag) : '<span class="pill atrasada">Sem TAG</span>'}</td><td>${esc(e.tipo || '')}</td><td class="r">${e.btu ? fmtNum(e.btu, 0) : '—'}</td><td>${esc(e.marca || '—')}</td>
         <td>${emPlano(e) ? '<span class="pill realizado">No plano</span>' : `<span class="pill">${e.situacao === 'Inativo' ? 'Inativo' : 'Fora do plano'}</span>`}${falta.length ? ` <span class="pill alta" title="Falta: ${falta.join(', ')}">Incompleto</span>` : ''}</td>
         <td class="small">${ult(e)}</td><td class="small">${emPlano(e) ? `<span class="${la.vence < new Date().toISOString() ? 'pill atrasada' : ''}">${fmtD(la.vence)}</span>` : '—'}</td>
         <td style="white-space:nowrap"><button class="btn sm" data-act="pmoc-eq-ficha" data-id="${esc(e.id)}">Ficha / QR</button>${pmocGestor() || pmocEquipe() ? ` <button class="btn sm" data-act="pmoc-eq-editar" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}
@@ -2362,6 +2380,26 @@ function dlgEquip(id) {
       <footer style="padding:0;border:0">${g && !novo ? `<button type="button" class="btn danger" data-act="pmoc-eq-excluir" data-id="${esc(id)}" style="margin-right:auto">Excluir equipamento</button>` : ''}<button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></footer>
     </form><datalist id="dl-areas">${areasPmoc().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`);
 }
+function dlgRemanejar(id) {
+  const e = eqPor(id); if (!pmocGestor() || !e) return;
+  openModal(`${mHead('Remanejar ' + esc(id), 'Hoje em ' + esc(e.area) + ' – ' + esc(e.setor || ''))}
+    <form class="body form" data-submit="pmoc-remanejar" data-id="${esc(id)}">
+      <p class="banner info">O local antigo fica guardado no histórico do aparelho. As manutenções já feitas continuam com o local em que foram feitas.</p>
+      <div class="row"><div class="field"><label for="rm-area">Nova área / cliente *</label><input type="text" id="rm-area" name="area" required list="dl-areas2" value="${esc(e.area)}"></div>
+        <div class="field"><label for="rm-setor">Novo setor / sala *</label><input type="text" id="rm-setor" name="setor" required></div></div>
+      <div class="row"><div class="field"><label for="rm-data">Data da mudança *</label><input type="date" id="rm-data" name="data" required value="${hojeISO()}"></div>
+        <div class="field"><label for="rm-mot">Motivo *</label><input type="text" id="rm-mot" name="motivo" required placeholder="Ex.: sala desativada"></div></div>
+      <footer style="padding:0;border:0"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary" type="submit">Remanejar</button></footer>
+    </form><datalist id="dl-areas2">${areasPmoc().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`);
+}
+async function submitRemanejar(form) {
+  const v = fv(form), id = form.dataset.id, e = eqPor(id); if (!pmocGestor() || !e) return;
+  const area = v.area.trim().toUpperCase(), setor = v.setor.trim().toUpperCase();
+  if (area === e.area && setor === (e.setor || '')) return toast('O novo local é igual ao atual.');
+  const mov = { data: v.data, de: { area: e.area, setor: e.setor || '' }, para: { area, setor }, motivo: v.motivo.trim(), por: quemSou(), em: new Date().toISOString() };
+  const hist = [...(e.historico || []), { em: mov.em, por: mov.por, campos: ['local: ' + e.area + ' – ' + (e.setor || '') + ' → ' + area + ' – ' + setor] }].slice(-50);
+  if (await salvar(() => col('pmocEquip').doc(id).update({ area, setor, locais: [...(e.locais || []), mov], historico: hist, atualizadoEm: mov.em, atualizadoPor: mov.por }), `${id} remanejado para ${area} – ${setor}.`)) closeModal();
+}
 async function excluirEquip(id) {
   const e = eqPor(id); if (!pmocGestor() || !e) return;
   const nReg = S.pmocReg.filter(r => r.equip === id).length;
@@ -2383,6 +2421,7 @@ async function submitEquip(form) {
   const ok = await salvar(async () => {
     if (PEND.eqfoto) d.fotoEquip = await enviarFoto(PEND.eqfoto);
     if (PEND.eqplaca) d.fotoPlaca = await enviarFoto(PEND.eqplaca);
+    if (ant && (d.setor !== (ant.setor || '') || (d.area && d.area !== ant.area))) d.locais = [...(ant.locais || []), { data: hojeISO(), de: { area: ant.area, setor: ant.setor || '' }, para: { area: d.area || ant.area, setor: d.setor }, motivo: 'Alterado no cadastro', por: quemSou(), em: new Date().toISOString() }];
     const campos = ant ? Object.keys(d).filter(k => JSON.stringify(d[k]) !== JSON.stringify(ant[k])) : ['criação'];
     const hist = [...((ant && ant.historico) || []), { em: new Date().toISOString(), por: quemSou(), campos }].slice(-50);
     if (ant) await col('pmocEquip').doc(id).update({ ...d, historico: hist, atualizadoEm: new Date().toISOString(), atualizadoPor: quemSou() });
@@ -2522,6 +2561,7 @@ Object.assign(ACT, {
   'pmoc-eq-novo': () => dlgEquip(),
   'pmoc-eq-editar': el => dlgEquip(el.dataset.id),
   'pmoc-eq-excluir': el => excluirEquip(el.dataset.id),
+  'pmoc-eq-remanejar': el => dlgRemanejar(el.dataset.id),
   'pmoc-ar-novo': () => dlgAr(), 'pmoc-ar-editar': el => dlgAr(el.dataset.id),
   'pmoc-doc-novo': () => dlgDoc(), 'pmoc-doc-editar': el => dlgDoc(el.dataset.id),
   async 'pmoc-doc-excluir'(el) { if (await confirmar('Excluir documento', 'O documento sai da lista de auditoria.', 'Excluir', true) && await salvar(() => col('pmocDocs').doc(el.dataset.id).delete(), 'Documento excluído.')) closeModal(); },
@@ -2535,7 +2575,7 @@ Object.assign(ACT, {
   'pmoc-eq-csv': () => csvPmocEquip(),
 });
 Object.assign(SUBMIT, {
-  'pmoc-reg': submitPmocReg, 'pmoc-eq': submitEquip,
+  'pmoc-reg': submitPmocReg, 'pmoc-eq': submitEquip, 'pmoc-remanejar': submitRemanejar,
   async 'pmoc-pedir-correcao'(form) {
     const r = S.pmocReg.find(x => x.id === form.dataset.id), mot = fv(form).motivo.trim(); if (!r || !mot) return;
     const em = new Date().toISOString(), hist = [...(r.historico || []), { em, por: quemSou(), acao: 'Correção pedida', motivo: mot, campos: r.validado ? ['validado'] : [] }];
@@ -2864,10 +2904,16 @@ function blocoSituacao(e, sit) {
       <div><span class="k">Próxima prevista</span><span>${mkCurto(sit.prox.k)} · ${esc(LETRA_TIPO[sit.prox.p].replace('Preventiva ', ''))}</span></div>
       <div><span class="k">Limpeza geral anual</span><span>${sit.ultLimp ? 'Feita em ' + fmtD(sit.ultLimp.data) + ' · ' : ''}vence em ${fmtD(sit.venceLimp)}${sit.venceLimp < new Date().toISOString() ? ' <span class="pill atrasada">Vencida</span>' : ''}</span></div></div>`;
 }
+function blocoLocais(e) {
+  const l = e.locais || []; if (!l.length) return '';
+  return `<h3>Histórico de locais <span class="tag num">${l.length + 1}</span></h3><ol class="locais">
+    ${l.map(m => `<li><span class="lc-de">${esc(m.de.area)} – ${esc(m.de.setor || '')}</span><span class="small muted">até ${fmtD(m.data + 'T12:00:00')}${m.motivo ? ' · ' + esc(m.motivo) : ''}${m.por ? ' · ' + esc(nomeDe(m.por)) : ''}</span></li>`).join('')}
+    <li class="atual"><span class="lc-de"><b>${esc(e.area)} – ${esc(e.setor || '')}</b></span><span class="small muted">local atual, desde ${fmtD(l[l.length - 1].data + 'T12:00:00')}</span></li></ol>`;
+}
 function blocoDadosEquip(e) {
   const v = (x, u = '') => x === '' || x == null ? '—' : esc(String(x)) + u;
   return `<div class="dl"><div><span class="k">TAG</span><span>${e.tag && !/sem tag/i.test(e.tag) ? esc(e.tag) : '<span class="pill atrasada">Sem TAG</span>'}</span></div>
-    <div><span class="k">Local</span><span>${esc(e.area || '')} – ${esc(e.setor || '')}</span></div>
+    <div><span class="k">Local</span><span>${esc(e.area || '')} – ${esc(e.setor || '')}${(e.locais || []).length ? `<br><span class="small muted">Antes: ${esc(e.locais[e.locais.length - 1].de.area)} – ${esc(e.locais[e.locais.length - 1].de.setor || '')}</span>` : ''}</span></div>
     <div><span class="k">Tipo / capacidade</span><span>${v(e.tipo)} · ${e.btu ? fmtNum(e.btu, 0) + ' BTU/h (' + fmtNum(tr(e.btu), 2) + ' TR)' : 'capacidade não informada'}</span></div>
     <div><span class="k">Marca / modelo</span><span>${v(e.marca)}${e.modelo ? ' · ' + esc(e.modelo) : ''}${e.serie ? ' · série ' + esc(e.serie) : ''}</span></div>
     <div><span class="k">Gás / placa</span><span>${v(e.gas)}${e.tensaoNom ? ' · ' + fmtNum(e.tensaoNom, 0) + ' V' : ''}${e.correnteNom ? ' · ' + fmtNum(e.correnteNom, 2) + ' A' : ''}</span></div></div>`;
@@ -2895,6 +2941,7 @@ function dlgFichaEquip(id) {
   const regs = S.pmocReg.filter(r => r.equip === id), sit = situacaoEquip(e, regs), url = linkEquip(id);
   const bt = [];
   if (pmocEquipe() && emPlano(e)) bt.push(`<button class="btn primary" data-act="pmoc-novo" data-eq="${esc(id)}">Registrar manutenção</button>`);
+  if (pmocGestor()) bt.push(`<button class="btn" data-act="pmoc-eq-remanejar" data-id="${esc(id)}">Remanejar para outro local</button>`);
   if (pmocEquipe() || pmocGestor()) bt.push(`<button class="btn" data-act="pmoc-eq-editar" data-id="${esc(id)}">${pmocGestor() ? 'Editar dados' : 'Atualizar foto e dados'}</button>`);
   openModal(`${mHead(esc(id) + ' · ' + esc(e.setor || ''), esc(e.area || ''))}
     <div class="body">
@@ -2904,6 +2951,7 @@ function dlgFichaEquip(id) {
         <div class="ficha-qr">${typeof QR !== 'undefined' ? QR.svg(url) : ''}<span class="small muted">QR deste aparelho</span>
           <button class="btn sm" data-act="pmoc-etiqueta" data-id="${esc(id)}">Etiqueta em PDF</button><button class="btn sm" data-act="copiar" data-v="${esc(url)}">Copiar link</button></div></div>
       <h3>Situação</h3>${blocoSituacao(e, sit)}
+      ${blocoLocais(e)}
       ${(e.historico || []).length ? `<details><summary class="small"><b>Alterações no cadastro (${e.historico.length})</b></summary><ul class="small">${e.historico.slice().reverse().map(h => `<li>${fmtDH(h.em)} – ${esc(nomeDe(h.por))}: ${esc((h.campos || []).join(', '))}</li>`).join('')}</ul></details>` : ''}
       <h3>Manutenções realizadas</h3>${blocoHistorico(regs, true)}
     </div><footer>${bt.join('')}</footer>`, 'nofocus');
@@ -2965,7 +3013,7 @@ function renderPublico() {
   app.innerHTML = `<div class="pub">${topo}
     <section class="card pad stack"><h1 style="margin:0">${esc(e.id)} <span class="tag">${esc(e.tag || 'Sem TAG')}</span></h1>
       ${e.fotoEquip ? `<div class="fotos"><div class="foto">${fotoTag(e.fotoEquip)}</div></div>` : ''}${blocoDadosEquip(e)}</section>
-    <section class="card pad stack"><h2 style="margin:0">Situação</h2>${blocoSituacao(e, sit)}
+    <section class="card pad stack"><h2 style="margin:0">Situação</h2>${blocoSituacao(e, sit)}${blocoLocais(e)}
       ${S.pmoc.rtNome ? `<p class="small muted">Responsável técnico: ${esc(S.pmoc.rtNome)}${S.pmoc.rtRegistro ? ' – ' + esc(S.pmoc.rtRegistro) : ''}</p>` : ''}</section>
     <section class="stack"><h2 style="margin:0">Últimas manutenções</h2>${blocoHistorico(p.regs, false)}</section>
     <button class="btn primary big" data-act="pub-equipe">Sou da equipe – registrar manutenção</button>
