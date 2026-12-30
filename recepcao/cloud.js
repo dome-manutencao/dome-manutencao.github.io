@@ -213,8 +213,10 @@
     };
     const pri = f.querySelector('input'); if (pri && !pri.value) pri.focus();
   }
+  let anonSalvo = null;
   async function entrarSemLogin(bt) {
     if (bt) { bt.disabled = true; bt.textContent = 'Abrindo…'; }
+    if (anonSalvo) { history.replaceState(null, '', BASE + '?solicitar#inicio'); return entrou(anonSalvo); }
     try {
       const { data, error } = await SB.auth.signInAnonymously();
       if (error) throw error;
@@ -237,7 +239,8 @@
     const h = location.hash;
     if (/type=recovery/.test(h)) return; // o evento PASSWORD_RECOVERY abre a tela de nova senha
     let s = null; try { s = (await SB.auth.getSession()).data.session; } catch (e) {}
-    if (s && s.user) entrou(s.user); else if (querSolicitar()) { tela(); entrarSemLogin(document.getElementById('recSol')); } else tela();
+    if (s && s.user && anon(s.user) && !querSolicitar()) { anonSalvo = s.user; tela(); }  // endereço principal: sempre a tela de acesso da equipe
+    else if (s && s.user) entrou(s.user); else if (querSolicitar()) { tela(); entrarSemLogin(document.getElementById('recSol')); } else tela();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
