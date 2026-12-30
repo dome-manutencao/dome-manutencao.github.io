@@ -552,7 +552,7 @@ function renderNav(){
  h += sec("Minha área", pick(NAV.sol, ["inicio","minhas"])) + sec("Nova solicitação", pick(NAV.sol, ["nova-cracha","nova-hotel","nova-transfer","nova-aereo"]).map(([k, l, i]) => [k, l.replace("Solicitar ", "").replace(/^./, m => m.toUpperCase()), i]));
  if (isTeam()) h += sec("Aprovação", pick(NAV.eq, ["aprovacao","registro"])) + sec("Atendimentos aprovados", pick(NAV.eq, ["atend-cracha","atend-hotel","atend-transfer","atend-aereo"])) + sec("Controle", pick(NAV.eq, ["termos"]));
  if (isMgr()) h += sec("Gestão", NAV.ges);
- const dm = S.db && (S.isOwner || S.canEdit) ? (S.offline ? `<button type="button" class="btn sm" data-demo="off" style="margin-top:10px;width:100%">Sair da demonstração</button>` : `<button type="button" class="btn sm ghost" data-demo="on" style="margin-top:10px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.18)">Ver demonstração com exemplos</button>`) : "";
+ const dm = "";
  h += `<div class="who"><b>${esc(S.me.name || "Visitante")}</b>${esc(S.me.email || "")}<br><span class="rl">${ROLE_LABEL[r]}</span>${dm}${window.recSair ? `<button type="button" class="btn sm ghost" data-sair style="margin-top:8px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.25)">${window.recSairTxt || "Sair"}</button>` : ""}</div>`;
  $("#side").innerHTML = h; bindProle();
  const links = [...NAV.sol, ...(isTeam() ? NAV.eq : []), ...(isMgr() ? NAV.ges : [])];
@@ -577,7 +577,7 @@ function bindProle(){ $$("[data-sair]").forEach(b => b.onclick = () => window.re
 function banners(){
  let h = "";
  if (S.offline) h += `<div class="preview">${ic("info")}<span><b>${S.db ? "Demonstração" : "Pré-visualização"} com dados de exemplo.</b> Nada do que você fizer aqui é salvo. Ver como:</span><span class="seg">${["solicitante","equipe","gestao"].map(r => `<button type="button" data-prole="${r}" aria-pressed="${S.previewRole === r}">${ROLE_LABEL[r]}</button>`).join("")}</span>${S.db ? `<button type="button" class="btn sm pri" data-demo="off" style="margin-left:auto">Sair da demonstração</button>` : ""}</div>`;
- else if (S.db && (S.isOwner || S.canEdit) && !Object.keys(S.reqs).length && !Object.keys(S.mine).length) h += `<div class="banner">${ic("info")}<span style="flex:1">Ainda não há solicitações. Quer ver como o app funciona com exemplos de crachá, hotel, transfer e aéreo? Nada é gravado nos dados reais.</span><button type="button" class="btn sm pri" data-demo="on">Abrir demonstração</button></div>`;
+
  if (S.slow) h += `<div class="banner warn">${ic("alert")}<span>Os dados estão demorando para chegar. O que aparece pode estar desatualizado.</span></div>`;
  if (S.err) h += `<div class="banner bad">${ic("alert")}<span>${esc(S.err)}</span></div>`;
  const r = roster();
@@ -3229,7 +3229,7 @@ function vline(ctx, B, fn, fmt, color, sel, W = 640){
 
 function vDash(){
  dashDefaults();
- const src = S.dash.exemplo || S.offline ? DEMO() : S; const B = indBase(src);
+ const src = S.offline ? DEMO() : S; const B = indBase(src);
  const [a, b, lbl, ms] = periodRange(); const D = dashData(src, a, b);
  const n = ms.length, prev = ms.map(m => ymAdd(m, -n)), yoy = ms.map(m => ymAdd(m, -12));
  const A = indAgg(B, ms), P0 = indAgg(B, prev), Y0 = S.dash.modo !== "12m" && n <= 6 ? indAgg(B, yoy) : null;
@@ -3247,7 +3247,7 @@ function vDash(){
    : S.dash.modo === "ano" ? `<select id="dRef" aria-label="Ano">${[...new Set(monthOpts.map(m => m.slice(0, 4)))].map(y => `<option value="${y}-12" ${S.dash.ref.slice(0, 4) === y ? "selected" : ""}>${y}</option>`).join("")}</select>`
    : `<button class="btn ghost ic" id="dPrev" aria-label="Período anterior">‹</button><select id="dRef" aria-label="${S.dash.modo === "12m" ? "Último mês" : "Mês"}">${monthOpts.map(m => `<option value="${m}" ${S.dash.ref === m ? "selected" : ""}>${S.dash.modo === "tri" ? `${Math.floor((+m.slice(5) - 1) / 3) + 1}º tri/${m.slice(2, 4)} · ${ymL(m)}` : ymLong(m)}</option>`).join("")}</select><button class="btn ghost ic" id="dNext" aria-label="Próximo período" ${S.dash.ref >= ymNow() ? "disabled" : ""}>›</button>`}
    ${S.dash.ref !== ymNow() || S.dash.modo !== "mes" ? `<button class="btn ghost" id="dHoje">Mês atual</button>` : ""}</div></section>`;
- if (!S.offline) h += `<p class="sm muted" style="margin:-6px 0 14px"><label><input type="checkbox" id="dEx" ${S.dash.exemplo ? "checked" : ""}> Mostrar com dados de exemplo</label>${S.dash.exemplo ? ' · <b style="color:var(--warn)">Os números do app abaixo são de exemplo.</b>' : ""}</p>`;
+
  // destaque
  const dv = (k, base, bad = true, l) => { const v = indVar(A, base, k); if (v == null) return ""; const cls = Math.abs(v) < .05 ? "" : (v > 0) === bad ? "up" : "dn"; return `<span class="idl ${cls}">${v > 0 ? "▲" : v < 0 ? "▼" : "■"} ${pctF(v)}<small> ${l}</small></span>`; };
  h += `<section class="ihero"><svg class="ihero-arc" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="190" fill="none" stroke="#00BBDC" stroke-opacity=".3" stroke-width="2"/><circle cx="200" cy="200" r="140" fill="none" stroke="#00BBDC" stroke-opacity=".18" stroke-width="2"/><path d="M60 290 A140 140 0 0 1 340 290" fill="none" stroke="#00BBDC" stroke-width="10" stroke-linecap="round" stroke-opacity=".5"/></svg>
@@ -3366,7 +3366,7 @@ function bindDash(){
  const dq = $("#dQ"); if (dq) dq.oninput = () => { S.dash.q = dq.value; clearTimeout(dq._t); dq._t = setTimeout(() => { const y = window.scrollY; render(true); window.scrollTo(0, y); const n = $("#dQ"); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
 }
 async function exportCsv(){
- const src = S.dash.exemplo || S.offline ? DEMO() : S; const B = indBase(src); const [a, b, , ms] = periodRange(); const D = dashData(src, a, b); const {reqs, wf, custos} = D;
+ const src = S.offline ? DEMO() : S; const B = indBase(src); const [a, b, , ms] = periodRange(); const D = dashData(src, a, b); const {reqs, wf, custos} = D;
  const rows = [["Mês","Origem","Serviço","Data do serviço","Protocolo","Solicitante","Para / hóspede","Hotel / empresa","Centro de custo","Valor (R$)"]];
  const num = v => v == null ? "" : String((+v).toFixed(2)).replace(".", ",");
  for (const m of ms){
