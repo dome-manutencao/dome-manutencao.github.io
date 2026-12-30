@@ -4,7 +4,11 @@
 (function () {
   const T = 'rec_docs', BUCKET = 'rec-arquivos';
   const cfgOk = window.SUPABASE_URL && window.SUPABASE_ANON_KEY && !/COLE_AQUI/.test(window.SUPABASE_URL + window.SUPABASE_ANON_KEY);
-  window.REC_APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+  const BASE = location.origin + location.pathname.replace(/index\.html$/, '');
+  window.REC_WEB = true;
+  window.REC_ADMINS = ['joao.rangel@dome.services', 'marcia.rangel@dome.services'];
+  window.REC_APP_URL = BASE + '?solicitar';
+  const querSolicitar = () => /[?&]solicitar\b/.test(location.search) || /^#(nova-|inicio|minhas)/.test(location.hash);
   if (!cfgOk || typeof supabase === 'undefined') { aviso(); return; }
 
   const SB = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'rec-auth' } });
@@ -68,14 +72,16 @@
   }
 
   /* ---------- usuário ---------- */
-  const nomeDe = u => ((u && u.user_metadata) || {}).nome || ((u && u.email) || '').split('@')[0];
+  const anon = u => !!(u && (u.is_anonymous || !u.email));
+  const solLocal = () => { try { return JSON.parse(localStorage.getItem('rec.sol') || '{}'); } catch (e) { return {}; } };
+  const nomeDe = u => anon(u) ? (solLocal().nome || '') : ((u && u.user_metadata) || {}).nome || ((u && u.email) || '').split('@')[0];
   async function criarUser() {
     let dono = false;
     try { const { data } = await SB.rpc('rec_sou_dono'); dono = !!data; } catch (e) {}
     return {
-      async me() { return { id: user.id, name: nomeDe(user), email: user.email }; },
+      async me() { return { id: user.id, name: nomeDe(user), email: anon(user) ? (solLocal().email || '') : user.email }; },
       async isOwner() { return dono; },
-      async canEdit() { return true; },
+      async canEdit() { return !anon(user); },
       async profiles(ids) {
         const { data } = await SB.from('rec_perfis').select('id,nome').in('id', ids);
         const o = {}; (data || []).forEach(r => { o[r.id] = { name: r.nome }; }); return o;
@@ -116,10 +122,19 @@
       return null;
     },
   };
-  window.recSair = async () => { try { await SB.auth.signOut(); } catch (e) {} location.reload(); };
+  window.recSair = async () => {
+    if (anon(user) && !confirm('Entrar com e-mail e senha (acesso da equipe da recepção)? Neste aparelho, a lista de solicitações feitas sem login deixará de aparecer.')) return;
+    try { await SB.auth.signOut(); } catch (e) {} location.href = BASE;
+  };
+  // quem pede sem login: guarda nome e e-mail para preencher os próximos pedidos
+  document.addEventListener('change', e => {
+    const t = e.target; if (!user || !anon(user) || !t || !/^s_(nome|email)$/.test(t.id)) return;
+    const o = solLocal(); o[t.id === 's_nome' ? 'nome' : 'email'] = t.value.trim(); localStorage.setItem('rec.sol', JSON.stringify(o));
+    if (t.id === 's_nome' && o.nome) SB.rpc('rec_registrar_perfil', { p_nome: o.nome }).catch(() => {});
+  }, true);
 
   async function entrou(u) {
-    user = u; fecharTela();
+    user = u; fecharTela(); window.recSairTxt = anon(u) ? 'Acesso da equipe' : 'Sair';
     try { await SB.rpc('rec_registrar_perfil', { p_nome: nomeDe(u) }); } catch (e) {}
     liberar();
   }
@@ -140,6 +155,9 @@
 #recAuth .ft{text-align:center;margin-top:14px;font-size:14px;color:#55627f}
 #recAuth .er{color:#b8322f;font-size:14px;margin-top:10px;min-height:1em}
 #recAuth .okm{color:#11804a;font-size:14px;margin-top:10px}
+#recAuth .solx{width:100%;max-width:400px;margin-top:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:16px 18px;color:#dfe8f5;text-align:center;display:flex;flex-direction:column;gap:4px;flex:none}
+#recAuth .solx b{color:#fff;font-size:16px}#recAuth .solx span{font-size:14px}
+#recAuth button.p2{margin-top:8px;background:#00bbdc;color:#001e62;border:0;border-radius:9px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
 #recLogo{display:block;flex:none;margin:0 auto 18px;width:190px;max-width:60vw}`;
   let modo = 'entrar';
   function tela(msg, ok) {
@@ -148,15 +166,16 @@
     const cad = modo === 'cadastrar', rec = modo === 'recuperar', nova = modo === 'nova';
     el.innerHTML = `<img id="recLogo" src="logo-neg.png" alt="DOME"><form class="bx" novalidate>
       <h1>${cad ? 'Criar acesso' : rec ? 'Recuperar senha' : nova ? 'Nova senha' : 'Recepção Dome'}</h1>
-      <p class="s">${cad ? 'Use o seu e-mail corporativo.' : rec ? 'Enviaremos um link para o seu e-mail.' : nova ? 'Escolha a sua nova senha.' : 'Crachá, hotel, transfer e aéreo'}</p>
+      <p class="s">${cad ? 'Somente para a equipe da recepção já cadastrada pelos administradores.' : rec ? 'Enviaremos um link para o seu e-mail.' : nova ? 'Escolha a sua nova senha.' : 'Acesso da equipe da recepção'}</p>
       ${cad ? '<label for="rNome">Nome completo</label><input id="rNome" name="nome" autocomplete="name" required>' : ''}
       ${nova ? '' : '<label for="rEmail">E-mail</label><input id="rEmail" name="email" type="email" autocomplete="email" required>'}
       ${rec ? '' : `<label for="rSenha">Senha</label><input id="rSenha" name="senha" type="password" autocomplete="${cad || nova ? 'new-password' : 'current-password'}" minlength="6" required>`}
       ${cad || nova ? '<label for="rSenha2">Confirme a senha</label><input id="rSenha2" name="senha2" type="password" autocomplete="new-password" required>' : ''}
       <div class="${ok ? 'okm' : 'er'}" role="status">${msg || ''}</div>
       <button class="p" type="submit">${cad ? 'Criar acesso' : rec ? 'Enviar link' : nova ? 'Salvar senha' : 'Entrar'}</button>
-      <div class="ft">${modo === 'entrar' ? 'Primeiro acesso? <button type="button" class="lk" data-m="cadastrar">Criar acesso</button><br><button type="button" class="lk" data-m="recuperar">Esqueci a senha</button>' : nova ? '' : '<button type="button" class="lk" data-m="entrar">Voltar para entrar</button>'}</div>
-    </form>`;
+      <div class="ft">${modo === 'entrar' ? 'Primeiro acesso da equipe? <button type="button" class="lk" data-m="cadastrar">Criar acesso</button><br><button type="button" class="lk" data-m="recuperar">Esqueci a senha</button>' : nova ? '' : '<button type="button" class="lk" data-m="entrar">Voltar para entrar</button>'}</div>
+    </form>${modo === 'entrar' ? '<div class="solx"><b>Quer fazer uma solicitação?</b><span>Crachá, hotel, transfer ou aéreo — sem login.</span><button type="button" class="p2" id="recSol">Fazer uma solicitação</button></div>' : ''}`;
+    const bs = el.querySelector('#recSol'); if (bs) bs.onclick = () => entrarSemLogin(bs);
     el.querySelectorAll('[data-m]').forEach(b => (b.onclick = () => { modo = b.dataset.m; tela(); }));
     const f = el.querySelector('form'); const ult = localStorage.getItem('rec.email'); if (ult && f.email) f.email.value = ult;
     f.onsubmit = async ev => {
@@ -176,7 +195,7 @@
         }
         if (cad) {
           const { data, error } = await SB.auth.signUp({ email: v.email, password: v.senha, options: { data: { nome: v.nome.trim() }, emailRedirectTo: window.REC_APP_URL } });
-          if (error) return er(/registered|exists/i.test(error.message) ? 'Este e-mail já tem acesso. Use "Entrar" ou "Esqueci a senha".' : /rate|limit/i.test(error.message) ? 'Muitos cadastros agora. Tente de novo em alguns minutos.' : 'Não foi possível criar o acesso: ' + error.message);
+          if (error) return er(/cadastrad|not allowed|database error/i.test(error.message) ? 'Este e-mail não está na equipe da recepção. Peça a um administrador (João ou Márcia) para cadastrá-lo em Gestão › Equipe.' : /registered|exists/i.test(error.message) ? 'Este e-mail já tem acesso. Use "Entrar" ou "Esqueci a senha".' : /rate|limit/i.test(error.message) ? 'Muitos cadastros agora. Tente de novo em alguns minutos.' : 'Não foi possível criar o acesso: ' + error.message);
           if (data.session) return entrou(data.user);
           modo = 'entrar'; tela('Acesso criado. Abra o link enviado para ' + v.email + ' para confirmar e depois entre.', true); return;
         }
@@ -194,6 +213,15 @@
     };
     const pri = f.querySelector('input'); if (pri && !pri.value) pri.focus();
   }
+  async function entrarSemLogin(bt) {
+    if (bt) { bt.disabled = true; bt.textContent = 'Abrindo…'; }
+    try {
+      const { data, error } = await SB.auth.signInAnonymously();
+      if (error) throw error;
+      if (!/^#(nova-|inicio|minhas)/.test(location.hash)) history.replaceState(null, '', BASE + '?solicitar#inicio');
+      return entrou(data.user);
+    } catch (e) { console.error(e); modo = 'entrar'; tela('Não foi possível abrir as solicitações agora. Tente de novo em instantes.'); }
+  }
   function fecharTela() { const el = document.getElementById('recAuth'); if (el) el.remove(); }
   function aviso() {
     document.addEventListener('DOMContentLoaded', () => {
@@ -209,7 +237,7 @@
     const h = location.hash;
     if (/type=recovery/.test(h)) return; // o evento PASSWORD_RECOVERY abre a tela de nova senha
     let s = null; try { s = (await SB.auth.getSession()).data.session; } catch (e) {}
-    if (s && s.user) entrou(s.user); else tela();
+    if (s && s.user) entrou(s.user); else if (querSolicitar()) { tela(); entrarSemLogin(document.getElementById('recSol')); } else tela();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

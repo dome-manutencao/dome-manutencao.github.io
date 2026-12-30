@@ -553,10 +553,10 @@ function renderNav(){
  if (isTeam()) h += sec("Aprovação", pick(NAV.eq, ["aprovacao","registro"])) + sec("Atendimentos aprovados", pick(NAV.eq, ["atend-cracha","atend-hotel","atend-transfer","atend-aereo"])) + sec("Controle", pick(NAV.eq, ["termos"]));
  if (isMgr()) h += sec("Gestão", NAV.ges);
  const dm = S.db && (S.isOwner || S.canEdit) ? (S.offline ? `<button type="button" class="btn sm" data-demo="off" style="margin-top:10px;width:100%">Sair da demonstração</button>` : `<button type="button" class="btn sm ghost" data-demo="on" style="margin-top:10px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.18)">Ver demonstração com exemplos</button>`) : "";
- h += `<div class="who"><b>${esc(S.me.name || "Visitante")}</b>${esc(S.me.email || "")}<br><span class="rl">${ROLE_LABEL[r]}</span>${dm}${window.recSair ? `<button type="button" class="btn sm ghost" data-sair style="margin-top:8px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.25)">Sair</button>` : ""}</div>`;
+ h += `<div class="who"><b>${esc(S.me.name || "Visitante")}</b>${esc(S.me.email || "")}<br><span class="rl">${ROLE_LABEL[r]}</span>${dm}${window.recSair ? `<button type="button" class="btn sm ghost" data-sair style="margin-top:8px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.25)">${window.recSairTxt || "Sair"}</button>` : ""}</div>`;
  $("#side").innerHTML = h; bindProle();
  const links = [...NAV.sol, ...(isTeam() ? NAV.eq : []), ...(isMgr() ? NAV.ges : [])];
- $("#top").innerHTML = `<div class="row">${logoHTML()}<span class="rl">${ROLE_LABEL[r]}</span>${window.recSair ? `<button type="button" class="rl" data-sair style="border:0;cursor:pointer;color:#fff">Sair</button>` : ""}</div><nav>${links.map(([k, l]) => [k, k.startsWith("atend-") ? "Atendimento · " + l : l]).map(([k, l]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${ctOf(k) ? ` (${ctOf(k)})` : ""}</a>`).join("")}</nav>`;
+ $("#top").innerHTML = `<div class="row">${logoHTML()}<span class="rl">${ROLE_LABEL[r]}</span>${window.recSair ? `<button type="button" class="rl" data-sair style="border:0;cursor:pointer;color:#fff">${window.recSairTxt || "Sair"}</button>` : ""}</div><nav>${links.map(([k, l]) => [k, k.startsWith("atend-") ? "Atendimento · " + l : l]).map(([k, l]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${ctOf(k) ? ` (${ctOf(k)})` : ""}</a>`).join("")}</nav>`;
  const cur = $("#top nav [aria-current]"); if (cur) cur.scrollIntoView({block:"nearest", inline:"center"});
 }
 
@@ -3398,18 +3398,21 @@ function vTodas(){
 function vEquipe(){
  const m = S.equipe.membros || []; const own = S.isOwner || S.offline;
  return ph("Equipe e acessos", "Quem entra como equipe da recepção (aprova e atende) e quem entra como gestão (vê tudo, edita custos e o dashboard).") +
- `<section class="card"><div class="hd"><h2>Como cada pessoa entra</h2></div><div class="bd"><ol style="margin:0;padding-left:20px;display:grid;gap:8px">
+ `<section class="card"><div class="hd"><h2>Como cada pessoa entra</h2></div><div class="bd"><ol style="margin:0;padding-left:20px;display:grid;gap:8px">${window.REC_WEB ? `
+  <li><b>Solicitantes:</b> não precisam de login. Use o link ou os cartazes de <b>QR Code para solicitações</b>; cada pessoa vê as próprias solicitações no aparelho em que pediu.</li>
+  <li><b>Equipe da recepção:</b> cadastre o e-mail abaixo. Depois, a pessoa abre o app, clica em <b>Criar acesso</b> com esse mesmo e-mail e escolhe a senha. E-mails fora desta lista não conseguem criar acesso.</li>
+  <li><b>Gestão:</b> ${esc((window.REC_ADMINS || []).join(" e "))} são os administradores: só eles alteram esta lista e os perfis. Outra pessoa cadastrada como Gestão vê tudo, mas não altera a equipe.</li></ol>` : `
   <li><b>Login:</b> cada pessoa entra com a própria conta Claude, usando o <b>e-mail corporativo</b>. A senha é a da conta; o sistema não guarda senhas.</li>
   <li><b>Solicitantes:</b> compartilhe o app com a empresa (ou com cada pessoa) no nível <b>Colaborador</b>. Eles só veem as próprias solicitações.</li>
   <li><b>Equipe da recepção:</b> compartilhe como <b>Editor</b> e cadastre o e-mail abaixo como Equipe. Sem o cadastro, a pessoa continua vendo só a área de solicitações.</li>
-  <li><b>Gestão:</b> o dono do app é sempre gestão. Outro gestor precisa ser Editor e estar cadastrado abaixo como Gestão.</li></ol></div></section>
+  <li><b>Gestão:</b> o dono do app é sempre gestão. Outro gestor precisa ser Editor e estar cadastrado abaixo como Gestão.</li></ol>`}</div></section>
  <section class="card"><div class="hd"><h2>Pessoas cadastradas</h2><span class="sm muted">${m.length} pessoa(s)</span></div>${m.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>E-mail corporativo</th><th>Perfil</th><th>Situação</th><th></th></tr></thead><tbody>${m.map((p, i) =>
-  `<tr><td><b>${esc(p.nome)}</b></td><td>${esc(p.email)}</td><td>${p.papel === "gestor" ? "Gestão" : "Equipe da recepção"}</td><td>${p.ativo === false ? '<span class="chip s-cancelado">Inativo</span>' : '<span class="chip s-realizado">Ativo</span>'}</td>
+  `<tr><td><b>${esc(p.nome)}</b></td><td>${esc(p.email)}</td><td>${own ? `<select data-eqpap="${i}" aria-label="Perfil de ${esc(p.nome)}"><option value="equipe">Equipe da recepção</option><option value="gestor" ${p.papel === "gestor" ? "selected" : ""}>Gestão</option></select>` : p.papel === "gestor" ? "Gestão" : "Equipe da recepção"}</td><td>${p.ativo === false ? '<span class="chip s-cancelado">Inativo</span>' : '<span class="chip s-realizado">Ativo</span>'}</td>
   <td class="r">${own ? `<button class="btn sm" data-eqtog="${i}">${p.ativo === false ? "Reativar" : "Desativar"}</button> <button class="btn sm ghost" data-eqdel="${i}" aria-label="Remover">${ic("trash")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty"><b>Ninguém cadastrado ainda</b>Adicione as colaboradoras da recepção abaixo.</div>`}</section>
  ${own ? `<section class="card"><div class="hd"><h2>Adicionar pessoa</h2></div><div class="bd"><form id="eqForm" class="grid" novalidate>
   ${fld("e_nome","Nome", inp("e_nome","text"), {req:1})}${fld("e_email","E-mail corporativo", inp("e_email","email"), {req:1, err:"E-mail inválido ou já cadastrado."})}
   <div class="f"><label for="e_pap">Perfil</label><select id="e_pap"><option value="equipe">Equipe da recepção</option><option value="gestor">Gestão</option></select></div>
-  <div class="f" style="align-self:end"><button class="btn pri" type="submit">${ic("plus")} Adicionar</button></div></form></div></section>` : `<div class="banner">${ic("lock")}<span>Só o dono do app altera a equipe.</span></div>`}`;
+  <div class="f" style="align-self:end"><button class="btn pri" type="submit">${ic("plus")} Adicionar</button></div></form></div></section>` : `<div class="banner">${ic("lock")}<span>${window.REC_WEB ? "Só os administradores alteram a equipe e os perfis." : "Só o dono do app altera a equipe."}</span></div>`}`;
 }
 async function saveEquipe(membros){ try { await wSet("cfg/equipe", {membros}); render(true); toast("Equipe atualizada."); } catch (e){ toast(errMsg(e)); } }
 
@@ -3469,6 +3472,7 @@ function bindView(v){
  if (v === "qrcodes") bindQr();
  if (v === "equipe"){
   const list = () => clone(S.equipe.membros || []);
+  $$("[data-eqpap]").forEach(sl => sl.onchange = () => { const m = list(); m[+sl.dataset.eqpap].papel = sl.value; saveEquipe(m); });
   $$("[data-eqtog]").forEach(b => b.onclick = () => { const m = list(); m[+b.dataset.eqtog].ativo = m[+b.dataset.eqtog].ativo === false; saveEquipe(m); });
   $$("[data-eqdel]").forEach(b => b.onclick = () => { if (b.dataset.sure){ const m = list(); m.splice(+b.dataset.eqdel, 1); saveEquipe(m); } else { b.dataset.sure = 1; b.innerHTML = "Confirmar remoção"; b.classList.add("bad"); } });
   const f = $("#eqForm"); if (f) f.onsubmit = e => { e.preventDefault(); const n = $("#e_nome").value.trim(), em = $("#e_email").value.trim().toLowerCase(); const m = list();
