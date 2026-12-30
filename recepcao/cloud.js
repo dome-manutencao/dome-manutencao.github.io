@@ -134,7 +134,7 @@
   }, true);
 
   async function entrou(u) {
-    user = u; fecharTela(); window.recSairTxt = anon(u) ? 'Acesso da equipe' : 'Sair';
+    user = u; fecharTela(); window.recSairTxt = anon(u) ? '' : 'Sair';
     try { await SB.rpc('rec_registrar_perfil', { p_nome: nomeDe(u) }); } catch (e) {}
     liberar();
   }

@@ -553,10 +553,10 @@ function renderNav(){
  if (isTeam()) h += sec("Aprovação", pick(NAV.eq, ["aprovacao","registro"])) + sec("Atendimentos aprovados", pick(NAV.eq, ["atend-cracha","atend-hotel","atend-transfer","atend-aereo"])) + sec("Controle", pick(NAV.eq, ["termos"]));
  if (isMgr()) h += sec("Gestão", NAV.ges);
  const dm = "";
- h += `<div class="who"><b>${esc(S.me.name || "Visitante")}</b>${esc(S.me.email || "")}<br><span class="rl">${ROLE_LABEL[r]}</span>${dm}${window.recSair ? `<button type="button" class="btn sm ghost" data-sair style="margin-top:8px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.25)">${window.recSairTxt || "Sair"}</button>` : ""}</div>`;
+ if (!(window.REC_WEB && r === "solicitante")) h += `<div class="who"><b>${esc(S.me.name || "Visitante")}</b>${esc(S.me.email || "")}<br><span class="rl">${ROLE_LABEL[r]}</span>${dm}${window.recSairTxt ? `<button type="button" class="btn sm ghost" data-sair style="margin-top:8px;width:100%;color:#cfe9ee;border-color:rgba(255,255,255,.25)">${window.recSairTxt || "Sair"}</button>` : ""}</div>`;
  $("#side").innerHTML = h; bindProle();
  const links = [...NAV.sol, ...(isTeam() ? NAV.eq : []), ...(isMgr() ? NAV.ges : [])];
- $("#top").innerHTML = `<div class="row">${logoHTML()}<span class="rl">${ROLE_LABEL[r]}</span>${window.recSair ? `<button type="button" class="rl" data-sair style="border:0;cursor:pointer;color:#fff">${window.recSairTxt || "Sair"}</button>` : ""}</div><nav>${links.map(([k, l]) => [k, k.startsWith("atend-") ? "Atendimento · " + l : l]).map(([k, l]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${ctOf(k) ? ` (${ctOf(k)})` : ""}</a>`).join("")}</nav>`;
+ $("#top").innerHTML = `<div class="row">${logoHTML()}${window.REC_WEB && r === "solicitante" ? "" : `<span class="rl">${ROLE_LABEL[r]}</span>`}${window.recSairTxt ? `<button type="button" class="rl" data-sair style="border:0;cursor:pointer;color:#fff">${window.recSairTxt || "Sair"}</button>` : ""}</div><nav>${links.map(([k, l]) => [k, k.startsWith("atend-") ? "Atendimento · " + l : l]).map(([k, l]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${ctOf(k) ? ` (${ctOf(k)})` : ""}</a>`).join("")}</nav>`;
  const cur = $("#top nav [aria-current]"); if (cur) cur.scrollIntoView({block:"nearest", inline:"center"});
 }
 
